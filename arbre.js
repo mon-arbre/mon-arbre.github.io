@@ -1733,8 +1733,7 @@ function installerFamille(plan){
  const jonctions=parents[root].map(i=>parents[i].slice().sort((a,b)=>xs[a]-xs[b]))
    .filter(pair=>pair.length===2&&pair.every(i=>ys[i]===-2*DY)&&tones[pair[0]]!==tones[pair[1]])
    .sort(([a],[b])=>xs[a]-xs[b]);
- const grands=new Set(jonctions.flat()),unions=new Map();
- const mariage=(a,b)=>[a,b].some(i=>people[i].mariages?.some(m=>m.avec===people[i===a?b:a].id));
+ const grands=new Set(jonctions.flat());
  const espaceUnions=jonctions.length>0&&grands.size===2*jonctions.length;
  if(espaceUnions){
    const others=allIds.filter(i=>ys[i]===-2*DY&&!grands.has(i)).sort((a,b)=>xs[a]-xs[b]);
@@ -1763,7 +1762,37 @@ function installerFamille(plan){
      points[i]=[xs[i],ys[i]]
    }
  }
- for(const [a,b] of jonctions)unions.set(a,mariage(a,b));
+ // Les coordonnées de détail restent stables. En vue d'ensemble on écarte
+ // les conjoints et leurs voisins, en conservant l'ordre de chaque rangée.
+ const decalages=new WeakMap(),directs=new Set([root,...parents[root],...grands]);
+ const etendue=Math.min(160*DX,Math.max(...xs)-Math.min(...xs));
+ const hauteur=Math.max(0,-Math.min(...ys)/DY);
+ const deploiement=espaceUnions&&hauteur>=6&&etendue>20*DX;
+ if(deploiement){
+   for(const pivot of [parents[root], [...grands]]){
+     const rang=pivot.slice().sort((a,b)=>xs[a]-xs[b]);
+     if(rang.length<2||rang.some(i=>ys[i]!==ys[rang[0]]))continue;
+     const cibles=rang.length===4?[-.236,-.141,.141,.236]:[-.047,.047];
+     const delta=rang.map((i,j)=>cibles[j]*etendue-xs[i]);
+     for(const i of allIds)if(ys[i]===ys[rang[0]]){
+       let j=0;
+       while(j+1<rang.length&&xs[i]>(xs[rang[j]]+xs[rang[j+1]])/2)j++;
+       decalages.set(points[i],delta[j])
+     }
+   }
+ }
+ const dxPoint=p=>decalages.get(p)||0;
+ function sommet(x,y,d){
+   const p=[x,y];if(d)decalages.set(p,d);return p
+ }
+ let ouverture=0;
+ function hauteurVue(y){
+   if(!ouverture||y>=0)return y;
+   const r=-y/DY,t=Math.min(1,(hauteur-4.5)/9);
+   const extra=r<2?r*1.12:r<=4.5?2.24+(r-2)*.34:3.09*(hauteur-r)/(hauteur-4.5);
+   return y-extra*DY*t*ouverture
+ }
+ function xVue(i){return xs[i]+ouverture*dxPoint(points[i])}
  const unknown=(i,j)=>{const d=people[i];return d.rattachement_a_verifier||d[d.pere===people[j].id?'statut_pere':'statut_mere']!=='prouve'};
  const segments=[],lanes=new Map(),sets=new Map(),traces=new Map();
  const edge=(i,j)=>Math.min(i,j)*people.length+Math.max(i,j);
@@ -1807,28 +1836,46 @@ function installerFamille(plan){
  };
  for(const {ps,cs} of [...sets.values()].sort((a,b)=>a.cs.length-b.cs.length)){
    const px=ps.reduce((s,j)=>s+xs[j],0)/ps.length,py=ys[ps[0]],cy=ys[cs[0]];
-   const start=[[px,py]],trunk=ps.length===2?px:xs[ps[0]];
+   const dp=ps.reduce((s,j)=>s+dxPoint(points[j]),0)/ps.length;
+   const start=[sommet(px,py,dp)],trunk=ps.length===2?px:xs[ps[0]];
    let tx=trunk;
    for(let y=py+DY;y<cy;y+=DY){
     if(y>-4.5*DY&&y<-2*DY&&espaceUnions)continue;
     let target=clearGutter(y,tx+(xs[cs[0]]-tx)*.35),bend=track(y-DY,Math.min(tx,target),Math.max(tx,target));
-    start.push([tx,bend],[target,bend]);tx=target
+    start.push(sommet(tx,bend,dp),sommet(target,bend,dp));tx=target
    }
-   const ends=[tx,...cs.map(i=>xs[i])],rail=track(cy===-2*DY&&espaceUnions?cy-2.5*DY:cy-DY,Math.min(...ends),Math.max(...ends));
+   const ends=[tx,...cs.map(i=>xs[i])],offsets=[dp,...cs.map(i=>dxPoint(points[i]))];
+   const ancestor=cs.find(i=>directs.has(i));
+   const arrivee=cy===-2*DY&&espaceUnions;
+   let rail=track(arrivee?cy-1.75*DY:cy-DY,Math.min(...ends),Math.max(...ends));
+   if(arrivee&&ancestor!==undefined){
+     // Lorsque deux filiations partent du même côté, faire tourner la
+     // première avant la seconde pour éviter le croisement des verticales.
+     const ordre=jonctions.flat(),rang=ordre.indexOf(ancestor);
+     const versGauche=px>xs[ancestor]+dxPoint(points[ancestor]);
+     const niveau=versGauche?ordre.length-rang:rang+1;
+     rail=cy-DY*(.77+niveau*.235)
+   }
+   if(deploiement&&ancestor!==undefined&&cy===-DY)rail=cy-DY*.5;
+   const raccord=sommet(tx,rail,dp);
    let color=tones[cs[0]],uncertain=cs.every(i=>ps.some(j=>unknown(i,j)));
-   segment([...ps,...cs],[...start,[tx,rail]],color,uncertain?1:0);
+   segment([...ps,...cs],[...start,raccord],color,uncertain?1:0);
    const left=Math.min(...ends),right=Math.max(...ends);
-   if(right-left>0.1)segment([...ps,...cs],[[left,rail],[right,rail]],color,uncertain?1:0);
+   if(right-left>0.1||offsets.some(d=>d!==dp)){
+     segment([...ps,...cs],[[left,rail],[right,rail]],color,uncertain?1:0);
+     if(offsets.some(Boolean))segments.at(-1).barre={ends,offsets,rail}
+   }
    for(const i of cs){
-     segment([i,...ps],[[xs[i],rail],points[i]],color,ps.some(j=>unknown(i,j))?1:0);
-     for(const j of ps)trace(i,j,[points[j],...start,[tx,rail],[xs[i],rail],points[i]],unknown(i,j)?1:0)
+     const pied=sommet(xs[i],rail,dxPoint(points[i]));
+     segment([i,...ps],[pied,points[i]],tones[i],ps.some(j=>unknown(i,j))?1:0);
+     for(const j of ps)trace(i,j,[points[j],...start,raccord,pied,points[i]],unknown(i,j)?1:0)
    }
  }
  // Une fratrie attestée sans parents nommés ne crée pas de parent fictif.
  for(const [i,j] of extra){
    if(!shown.has(i)||!shown.has(j))continue;
    const y=ys[i]+65;
-   const path=[points[i],[xs[i],y],[xs[j],y],points[j]];
+   const path=[points[i],sommet(xs[i],y,dxPoint(points[i])),sommet(xs[j],y,dxPoint(points[j])),points[j]];
    segment([i,j],path,'#a7cced',2);trace(i,j,path,2)
  }
  }
@@ -1872,7 +1919,7 @@ function installerFamille(plan){
  const overview=()=>k<=fit+1e-7;
  const cache=new Map(),visible=new Set(),saved=[];
  function world(u,v){return [cx+(u-w/2)/k,cy+(v-h/2)/vertical()]}
- function screen(i){return [(xs[i]-cx)*k+w/2,(ys[i]-cy)*vertical()+h/2]}
+ function screen(i){return [(xVue(i)-cx)*k+w/2,(hauteurVue(ys[i])-cy)*vertical()+h/2]}
  function invalidate(){if(!pending)pending=requestAnimationFrame(()=>{pending=0;if(!$('famille').hidden)drawFamily()})}
  function selectBranch(i){
    if(selId>=0){hot=selId;invalidate();return}
@@ -1967,13 +2014,12 @@ function installerFamille(plan){
  function tracer(g,pts){
    if(k<.25||transition){
      const stretch=vertical()/k;
-     g.beginPath();for(const [x,y] of pts)g.lineTo(x,y*stretch);
-     return
+     pts=pts.map(p=>[p[0]+ouverture*dxPoint(p),hauteurVue(p[1])*stretch])
    }
    g.beginPath();g.moveTo(...pts[0]);
    for(let n=1;n<pts.length-1;n++){
      const [a,b]=pts[n-1],[x,y]=pts[n],[c,d]=pts[n+1];
-     const r=Math.min(13,Math.hypot(a-x,b-y)/2,Math.hypot(c-x,d-y)/2);
+     const r=Math.min(k<.25?6/k:13,Math.hypot(a-x,b-y)/2,Math.hypot(c-x,d-y)/2);
      if(r&&(a-x)*(d-y)!==(b-y)*(c-x))g.arcTo(x,y,c,d,r);
      else g.lineTo(x,y)
    }
@@ -1982,7 +2028,11 @@ function installerFamille(plan){
  function wire(g,s,phase,opacity=1){
    let active=hot>=0&&selId<0&&s.ids.includes(hot);
    if(active!==phase)return;
-   tracer(g,s.path);
+   if(ouverture&&s.barre){
+     const {ends,offsets,rail}=s.barre;
+     const extremites=ends.map((x,i)=>x+offsets[i]*ouverture);
+     tracer(g,[[Math.min(...extremites),rail],[Math.max(...extremites),rail]])
+   }else tracer(g,s.path);
    if(k>.3&&s.style!==3){
      g.globalAlpha=opacity;g.lineWidth=(active?7:4.5)/k;g.strokeStyle='#0d2b24';g.setLineDash([]);g.stroke()
    }
@@ -2008,65 +2058,39 @@ function installerFamille(plan){
    g.restore()
  }
  const prominent=people.map((d,i)=>i).sort((a,b)=>(b===root?1000:kids[b].length)-(a===root?1000:kids[a].length));
- const zonesCouple=[];
- function montrerUnions(g){
-   zonesCouple.length=0;
-   if(!espaceUnions||transition||selId>=0)return;
-   const small=k<.245;
-   const font=mobile()?12:14;
-   g.save();g.font='600 '+font+'px Figtree,system-ui';g.textBaseline='middle';
-   const pairs=jonctions.map(([a,b])=>{
-     const [u,v]=screen(a),[r]=screen(b);
-     const names=[a,b].map(i=>people[i].nom||people[i].prenoms.split(' ')[0]);
-     const half=Math.min(w/4-13,Math.max(...names.map(n=>g.measureText(n).width))+20);
-     return {a,b,x:(u+r)/2,v,half,names}
-   });
-   for(const [j,{a,b,x,v,half,names}] of pairs.entries()){
-     if(x<0||x>w||v<0||v>h+110)continue;
-     let u=x,y=v;
-     if(small){
-       const gap=Math.min(1.05*DY*vertical(),46);
-       y=v-Math.max(15,gap);
-       if(y<95)continue;
-       if(pairs.length===2){
-         const mid=(pairs[0].x+pairs[1].x)/2;
-         u=j?Math.max(x,mid+half+6):Math.min(x,mid-half-6)
-       }
-       u=Math.max(half+4,Math.min(w-half-4,u));
-       for(const i of [a,b]){
-         const [end]=screen(i);
-         g.fillStyle=tones[i];g.beginPath();g.arc(end,v,2.4,0,Math.PI*2);g.fill()
-       }
-       g.fillStyle='#09241f';g.strokeStyle='#547268';g.lineWidth=1;
-       g.beginPath();g.roundRect(u-half,y-11,half*2,22,10);g.fill();g.stroke();
-       for(const [idx,i] of [a,b].entries()){
-         g.fillStyle=tones[i];g.textAlign=idx?'left':'right';
-         g.fillText(names[idx],u+(idx?12:-12),y,half-17);
-       }
-       zonesCouple.push({x:u,y,half,a,b})
-     }
-     if(!unions.get(a))continue;
-     if(!small&&(screen(b)[0]-screen(a)[0]-202*k<17))continue;
-     g.fillStyle='#0d2b24';g.beginPath();g.arc(u,y,8,0,Math.PI*2);g.fill();
-     g.lineWidth=1.55;g.strokeStyle='#f6d893';
-     for(const dx of [-3,3]){g.beginPath();g.arc(u+dx,y,4.2,0,Math.PI*2);g.stroke()}
-   }
-   g.restore()
- }
  function drawFamily(){
+   ouverture=deploiement&&k<.245?Math.min(1,fit/k)*Math.min(1,(.245-k)/.12):0;
    const g=ctx;
    g.setTransform(ratio,0,0,ratio,0,0);g.clearRect(0,0,w,h);
    const [lx,ty]=world(-10,-12),[rx,by]=world(w+10,h+12);
    g.save();g.translate(w/2-cx*k,h/2-cy*vertical());g.scale(k,k);g.lineJoin='round';g.lineCap='round';
-   const paths=segments.filter(s=>s.x2>=lx&&s.x1<=rx&&s.y2>=ty&&s.y1<=by);
+   const paths=segments.filter(s=>ouverture||s.x2>=lx&&s.x1<=rx&&s.y2>=ty&&s.y1<=by);
    if(transition){
-     for(const s of transition.before)if(s.x2>=lx&&s.x1<=rx&&s.y2>=ty&&s.y1<=by)wire(g,s,false,1-transition.mix);
+     for(const s of transition.before)if(ouverture||s.x2>=lx&&s.x1<=rx&&s.y2>=ty&&s.y1<=by)wire(g,s,false,1-transition.mix);
    }
    for(const s of paths)wire(g,s,false,transition?.mix??1);
+   if(selId<0&&hot<0&&deploiement&&k<.46&&!transition){
+     g.save();g.globalAlpha=Math.min(.92,(.46-k)*6);
+     for(const i of directs){
+       const j=parents[i][0];if(j===undefined)continue;
+       const route=traces.get(edge(i,j));if(!route)continue;
+       tracer(g,route.path.slice(1));
+       g.strokeStyle='#0d2b24';g.lineWidth=4/k;g.setLineDash([]);g.stroke();
+       g.strokeStyle=tones[i];g.lineWidth=1.45/k;
+       if(parents[i].some(p=>unknown(i,p)))g.setLineDash([3/k,3/k]);g.stroke()
+     }
+     for(const [a,b] of [...jonctions,parents[root]]){
+       if(b===undefined)continue;
+       tracer(g,[points[a],points[b]]);g.setLineDash([]);g.strokeStyle='#ebdfbc';g.lineWidth=1.6/k;g.stroke();
+       const u=(xVue(a)+xVue(b))/2,v=hauteurVue(ys[a])*vertical()/k;
+       g.fillStyle='#ffedbe';g.beginPath();g.arc(u,v,2.6/k,0,Math.PI*2);g.fill()
+     }
+     g.restore()
+   }
    if(selId>=0)lumiere(g);
    else if(hot>=0)for(const s of paths)wire(g,s,true);
    g.restore();
-   let onscreen=prominent.filter(i=>(transition||shown.has(i))&&xs[i]>lx-105&&xs[i]<rx+105&&ys[i]>ty-60&&ys[i]<by+48);
+   let onscreen=prominent.filter(i=>(transition||shown.has(i))&&xVue(i)>lx-105&&xVue(i)<rx+105&&hauteurVue(ys[i])>ty-60&&hauteurVue(ys[i])<by+48);
    const detailed=k>=.46;
    refreshCards(detailed?onscreen:[]);
    if(!detailed){
@@ -2076,6 +2100,7 @@ function installerFamille(plan){
      const progress=Math.min(1,Math.max(0,(k-.045)/.20));
      let width=Math.max(1.65,k*(109+82*progress)),height=Math.max(1.6,k*(54+27*progress));
      if(selected&&k<.12){g.strokeStyle='#ffefb0';g.lineWidth=1.5;g.beginPath();g.arc(u,v,width*.58+3,0,Math.PI*2);g.stroke()}
+     if(deploiement&&directs.has(i)&&i!==root){width=Math.max(6,width);height=Math.max(5,height)}
      const alpha=alphaPerson(i);
      if(!alpha)continue;
      width*=.5+.5*alpha;height*=.5+.5*alpha;
@@ -2130,7 +2155,6 @@ function installerFamille(plan){
      if(k<.18)continue;
      g.fillStyle='#ffda93';g.font='14px Figtree,system-ui';g.textAlign='center';g.fillText('Rattachement inconnu',((x-plan.pos[root][0])*DX-cx)*k+w/2,((y-plan.pos[root][1])*DY-cy)*vertical()+h/2)
    }
-   montrerUnions(g);
    drawMini();
    $('f-compte').textContent=shown.size+' personnes';
    $('f-aide').textContent=voyage?short(voyage.i):overview()?(mobile()?'':shown.size+' personnes · Zoomez sur une branche'):k<.46?'Touchez une case pour vous rapprocher':'';
@@ -2316,8 +2340,8 @@ function installerFamille(plan){
    const [x,y]=world(u,v);
    let best=-1,dist=Infinity;
    for(const i of shown){
-    let d=Math.hypot((x-xs[i])*k,(y-ys[i])*vertical());
-   if(Math.abs(x-xs[i])<=Math.max(102,2.4/k)&&Math.abs(y-ys[i])<=Math.max(46,3/vertical())&&d<dist){best=i;dist=d}
+    let d=Math.hypot((x-xVue(i))*k,(y-hauteurVue(ys[i]))*vertical());
+   if(Math.abs(x-xVue(i))<=Math.max(102,2.4/k)&&Math.abs(y-hauteurVue(ys[i]))<=Math.max(46,3/vertical())&&d<dist){best=i;dist=d}
    }
    return best
  }
@@ -2354,15 +2378,10 @@ function installerFamille(plan){
    pinchRoot=false;pointers.delete(e.pointerId);if(pointers.size){previous=gesture();moved=true;return}
    box.classList.remove('drag');
    if(moved||e.type==='pointercancel')return;
-   const couple=zonesCouple.find(r=>Math.abs(e.clientX-r.x)<=r.half&&Math.abs(e.clientY-r.y)<=12);
-   if(couple){
-     const {a,b}=couple;
-     remember();jump((xs[a]+xs[b])/2,ys[a],Math.min(1,(w-28)/(xs[b]-xs[a]+206)));return
-   }
    const i=hit(e.clientX,e.clientY);
    if(k<.46){remember();let pt=world(e.clientX,e.clientY);
      if(i>=0&&selId>=0){details(i);return}
-     jump(...(i>=0?points[i]:pt),i>=0&&k>.08?.79:Math.min(.8,k*3.2));return}
+     jump(...(i>=0?points[i]:pt),i>=0&&(k>.08||dxPoint(points[i]))?.79:Math.min(.8,k*3.2));return}
    if(i>=0){remember();details(i)}else closeDetails()
  };
  cards.onclick=e=>{if(e.detail===0&&e.target.closest('[data-n]'))details(+e.target.closest('[data-n]').dataset.n)};
