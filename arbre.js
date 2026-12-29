@@ -473,6 +473,7 @@ function modeRecit(i){
     sommaireRecits(panneau)
   }else{
     const [id,titre,lieu,personnes,texte,source,carte,liens=[]]=r;
+    noterVisite('Histoire',titre);
     lus.add(i);heros=P.find(p=>p.id===id);
     panneau.style.setProperty('--b',heros.col);
     panneau.innerHTML='<div class="barre"><button class="sommaire" data-index="-1">‹ Toutes les histoires</button><button data-taille="-2" aria-label="Réduire le texte">A−</button><button data-taille="2" aria-label="Agrandir le texte">A+</button></div><small>'+esc(lieu)+'</small><h2>'+esc(titre)+'</h2><h3>'+esc(personnes)+'</h3>'+
@@ -1504,6 +1505,7 @@ function rubriqueVers(r){
   if(avant==='histoires'&&chapitre>=0&&r!=='histoires')memoriserSortie(r);
   if(avant==='histoires'&&chapitre<0){indexRecits.y=$('recit').scrollTop;indexRecits.decalage=null;indexRecits.dernier=-1}
   rubrique=r;
+  if(avant!==r)noterVisite('Rubrique',r);
   if(r!=='lieux')resetListe();
   cv.removeAttribute('aria-hidden');
   for(const n of ['arbre','lieux','histoires'])$('e-'+n).setAttribute('aria-pressed',n===r);
@@ -3893,6 +3895,7 @@ function choose(p,go,proche){
   if(p){
     c.style.setProperty('--branch',p.col);
     c.innerHTML=portrait(p,proche);preparerPortrait();
+    noterVisite('Fiche',nomAffiche(proche||p.d));
     c.querySelector('.body').scrollTop=0;
     if(go){moved=true;grow=99;morph=1;cur.set(L[view]);wt=only(view);
       goTo(near(p),PERSON_MS)}
@@ -4035,6 +4038,7 @@ function followLine(t,raw){
   if(s>n+1.2)finishLine()
 }
 function climb(end,path,parcourir=false){
+  if(end)noterVisite('Parcours',end.name);
   if(!path){path=[];for(let p=end;p;p=p.ch)path.unshift(p)}
   moved=true;morph=1;cur.set(L[view]);wt=only(view);grow=99;vel=[0,0];fly=null;
   if(still&&!parcourir){choose(end,true);return}
@@ -4620,11 +4624,16 @@ function envol(fond){
    voile.width=voile.height=1;nom.hidden=true;
    sceneRonde=null;ouverture=false;
    $('entree').inert=false;$('libre').disabled=false;
+   if(fond)proposerPartage();
    if(choisi===origineArbre){
-     $('salut').innerHTML='<strong>'+esc(prenom)+'</strong>'+esc(bilan);
-     $('salut').hidden=false;
-     const id=setTimeout(()=>$('salut').hidden=true,3200);
-     arret.signal.addEventListener('abort',()=>clearTimeout(id),{once:true})
+     const saluer=()=>{
+       $('salut').innerHTML='<strong>'+esc(prenom)+'</strong>'+esc(bilan);
+       $('salut').hidden=false;
+       const id=setTimeout(()=>$('salut').hidden=true,3200);
+       arret.signal.addEventListener('abort',()=>clearTimeout(id),{once:true})
+     };
+     if(invitation?.open)ecouter(invitation,'close',saluer,{once:true});
+     else saluer()
    }
  };
  grow=99;
@@ -4714,26 +4723,91 @@ function envol(fond){
 }
 
 const champ=$('qui');
-// Service utilisé pour effacer une ancienne visite.
+// Une réponse positive ne vaut que pour la visite en cours.
 const serviceVisites='https://mon-arbre-compteur.gallantjoust256.chatgpt.site/visite';
-const accueilFamilial=location.origin==='https://mon-arbre.github.io'&&!!collection.liens;
-const cleEssai=accueilFamilial?'mon-arbre-choix-v3':'branche-famille-v2';
+// Un ancien accueil en cache doit rester utilisable, sans activer le partage.
+const invitation=$('invitation');
+const partagePossible=!!invitation&&location.origin==='https://mon-arbre.github.io'&&!!collection.liens&&!!crypto.randomUUID;
+const cleEssai=partagePossible?'mon-arbre-choix-v3':'branche-famille-v2';
 function retenirProfil(profil){
   try{
-    if(accueilFamilial)localStorage.removeItem('branche-famille-v2');
-    if(profil)localStorage.setItem(cleEssai,accueilFamilial?profil.nom:profil.repere);
-    else if(accueilFamilial)localStorage.removeItem(cleEssai);
+    if(partagePossible)localStorage.removeItem('branche-famille-v2');
+    if(profil)localStorage.setItem(cleEssai,partagePossible?profil.nom:profil.repere);
+    else if(partagePossible)localStorage.removeItem(cleEssai);
     else localStorage.setItem(cleEssai,'off')
   }catch{}
 }
-let retirerId=derniereVisite;
+let visite=null,retirerId=derniereVisite,actifDepuis=0,dernierGeste=0,tempsActif=0,dernierEnvoi=-1;
 function transmettreVisite(payload){
   return fetch(serviceVisites,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',
     redirect:'error',keepalive:true,headers:{'Content-Type':'text/plain;charset=UTF-8'},
     body:JSON.stringify(payload)}).then(r=>r.status===204).catch(()=>false)
 }
+function tempsVisite(){
+  const t=performance.now();
+  if(actifDepuis)tempsActif+=Math.max(0,Math.min(t,dernierGeste+60000)-actifDepuis);
+  actifDepuis=document.hidden?0:t
+}
+function envoyerVisite(force=false){
+  if(!visite)return;
+  tempsVisite();
+  const seconds=Math.min(86400,Math.floor(tempsActif/1000));
+  if(!force&&seconds===dernierEnvoi)return;
+  dernierEnvoi=seconds;
+  const v=visite,seq=++v.seq;
+  transmettreVisite({...v,seconds}).then(ok=>{
+    if(v===visite&&seq===v.seq&&!ok)dernierEnvoi=-1
+  })
+}
+function noterVisite(type,nom){
+  if(!visite||!nom||document.hidden)return;
+  const titre=String(nom).replace(/[<>{}\u0000-\u001f]/g,' ').trim().slice(0,120);
+  if(!titre)return;
+  visite.items.push([type,titre]);
+  if(visite.items.length>120)visite.items.shift();
+  envoyerVisite(true)
+}
+function proposerPartage(){
+  if(!partagePossible||!choisi?.vivant||demande.libre||invitation.open||retirerId)return;
+  const profil=vivants.find(o=>o.famille===familleActive&&o.d.id===choisi.id);
+  if(!profil)return;
+  invitation.returnValue='';
+  invitation.onkeydown=e=>e.stopPropagation();
+  invitation.onclose=()=>{
+    invitation.onclose=null;
+    if(arret.signal.aborted||invitation.returnValue!=='oui'||retirerId)return;
+    retenirProfil(profil);
+    commencerVisite()
+  };
+  invitation.showModal()
+}
+function commencerVisite(){
+  imageActe.addEventListener('load',()=>{if(lecteurActe.open)noterVisite('Acte',imageActe.dataset.titre)});
+  visite={id:crypto.randomUUID(),accepted:true,name:choisi.prenoms.split(' (')[0].slice(0,50),seq:0,items:[]};
+  retirerId=visite.id;
+  dernierGeste=performance.now();actifDepuis=document.hidden?0:dernierGeste;
+  $('depart').classList.add('actif');
+  $('depart').title='Déconnexion · Partage actif';
+  $('effacerVisite').hidden=false;
+  noterVisite('Arbre',choisi.prenoms);
+  for(const evt of ['pointerdown','keydown','wheel','touchstart','scroll']){
+    ecouter(window,evt,()=>{if(visite&&!document.hidden){tempsVisite();dernierGeste=performance.now()}},{passive:true,capture:true})
+  }
+  ecouter(document,'visibilitychange',()=>{
+    if(document.hidden)envoyerVisite(true);
+    else actifDepuis=dernierGeste=performance.now()
+  });
+  ecouter(window,'pagehide',()=>{envoyerVisite(true);actifDepuis=0});
+  ecouter(window,'pageshow',()=>{if(!document.hidden)actifDepuis=dernierGeste=performance.now()});
+  const suivi=setInterval(()=>envoyerVisite(),20000);
+  arret.signal.addEventListener('abort',()=>{
+    clearInterval(suivi);envoyerVisite(true);visite=null;
+  },{once:true});
+  $('nav').addEventListener('click',e=>{if(e.target.closest('button'))noterVisite('Vue',VIEWS[view].t)});
+}
 if($('effacerVisite'))$('effacerVisite').onclick=async()=>{
   if(!retirerId)return;
+  visite=null;
   $('memo').checked=false;
   retenirProfil(null);
   $('depart').classList.remove('actif');
@@ -4746,8 +4820,8 @@ if($('effacerVisite'))$('effacerVisite').onclick=async()=>{
   $('etatVisite').textContent=ok?'Partage arrêté et visite effacée.':'Partage arrêté. Réessayez pour effacer la visite.';
 };
 function actualiserEntree(){
-  $('memo').closest('label').hidden=accueilFamilial;
-  $('entree').classList.toggle('sansMemo',accueilFamilial)
+  $('memo').closest('label').hidden=partagePossible;
+  $('entree').classList.toggle('sansMemo',partagePossible)
 }
 const motsAccueil=s=>norm(s).replace(/[^a-z0-9]+/g,' ').trim();
 const vivants=arbres.flatMap((arbre,famille)=>arbre.personnes.filter(d=>
@@ -4774,7 +4848,7 @@ function candidatsPour(q,complet){
 function decouvrir(o){
  if(ouverture||!o||!$('accueil').open)return;
  suspendre();ouverture=true;
- if(!accueilFamilial)retenirProfil($('memo').checked?o:null);
+ if(!partagePossible)retenirProfil($('memo').checked?o:null);
  champ.blur();$('entree').inert=true;$('libre').disabled=true;
  allerAuCentre(o)
 }
@@ -4802,11 +4876,11 @@ function ouvrirAccueil(changer=false){
   $('salut').hidden=true;
   if($('etatVisite'))$('etatVisite').textContent='';
   if($('sansPartage'))$('sansPartage').hidden=true;
-  champ.value='';chercherAccueil();$('memo').checked=!accueilFamilial;
+  champ.value='';chercherAccueil();$('memo').checked=!partagePossible;
   try{
     const pref=localStorage.getItem(cleEssai);
-    if(!accueilFamilial)$('memo').checked=pref!=='off';
-    const correspondances=vivants.filter(o=>o.repere===pref||(accueilFamilial&&o.nom===pref));
+    if(!partagePossible)$('memo').checked=pref!=='off';
+    const correspondances=vivants.filter(o=>o.repere===pref||(partagePossible&&o.nom===pref));
     if(!changer&&correspondances.length===1){
       choisirAccueil(correspondances[0]);
     }
