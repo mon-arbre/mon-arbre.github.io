@@ -1616,6 +1616,43 @@ function installerFamille(plan){
        for(const j of row)xs[j]=origin+offsets.get(j)*DX
      }
    }
+   // Deux espaces contigus au-dessus du premier couple documenté des deux côtés.
+   // Le couple et sa descendance restent en place, sans dédoubler les ancêtres communs.
+   for(const i of lineage){
+     if(parents[i].length!==2)continue;
+     const [a,b]=[...parents[i]].sort((u,v)=>xs[u]-xs[v]);
+     if(!parents[a].length||!parents[b].length)continue;
+     const level=ys[a],axis=(xs[a]+xs[b])/2;
+     const branch=person=>{
+       const group=new Set(parents[person]);
+       for(const j of group)for(const m of links[j])if(ys[m]<level)group.add(m);
+       return group
+     };
+     const l=branch(a),r=branch(b);
+     if([...l].some(j=>r.has(j)))break;
+     const span=Math.max(...xs)-Math.min(...xs);
+     const gap=Math.max(2.4*DX,span*.077);
+     // Une même bande vide, de génération en génération. Garder les couples
+     // adjacents et les autres familles à l'extérieur des deux ascendances.
+     const boundary=Math.max(axis-2*DX,Math.min(axis+2*DX,(Math.min(...xs)+Math.max(...xs))/2));
+     for(const [rank,row] of rows){
+       if(rank>=level)continue;
+       const groups=[...new Set(row.map(j=>blocks.get(j)))];
+       const mean=g=>[...g].reduce((s,j)=>s+xs[j],0)/g.size;
+       const sideOf=g=>l.has(g.values().next().value)?-1:r.has(g.values().next().value)?1:mean(g)<axis?-2:2;
+       for(const side of [-1,1]){
+         let limit=boundary*side+gap/2;
+         const column=groups.filter(g=>sideOf(g)*side>0);
+         column.sort((u,v)=>side*(sideOf(u)-sideOf(v)||mean(u)-mean(v)));
+         for(const g of column){
+           const members=[...g].sort((a,b)=>side*(xs[a]-xs[b]));
+           for(const j of members){xs[j]=limit*side;limit+=DX}
+           limit+=DX*.23
+         }
+       }
+     }
+     break
+   }
    for(const i of allIds)points[i][0]=xs[i];
  }
  // Ascendants, puis leurs descendants. On inclut les partenaires sans remonter chez eux.
@@ -1628,7 +1665,7 @@ function installerFamille(plan){
  }
  for(const i of [...familyIds])for(const j of mates[i])familyIds.add(j);
  let whole=false,shown=familyIds,transition=null;
- $('f-portee').hidden=familyIds.size===people.length;
+ $('f-portee').hidden=DATA.accesLimite||familyIds.size===people.length;
  const alphaPerson=i=>transition&&!familyIds.has(i)?transition.outer:1;
  // Les couleurs suivent les quatre branches du canevas, puis le plus proche raccord connu.
  const tones=people.map(()=>null),queue=[];
@@ -1930,14 +1967,24 @@ function installerFamille(plan){
       const label=short(root),pad=Math.min(w/2,g.measureText(label).width/2+6);
       g.fillText(label,Math.max(pad,Math.min(w-pad,screen(root)[0])),base+17,w-12);
       const sorted=REG.map(r=>({...r,grp:onscreen.filter(i=>tones[i]===r.c)})).filter(r=>r.grp.length);
-      sorted.forEach(r=>r.x=r.grp.reduce((s,i)=>s+screen(i)[0],0)/r.grp.length);
-      if(h>=540&&root===index.get(ME.id))sorted.sort((a,b)=>a.x-b.x).forEach((r,j)=>{
-        const x=w/2+(j-(sorted.length-1)/2)*Math.min(220,w/sorted.length);
+      if(h>=540&&root===index.get(ME.id)){
+        g.font=(mobile()?'14':'22')+'px Georgia';
         const y=h/2-tall*vertical()/2-(mobile()?30:38);
-        g.strokeStyle=r.c;g.globalAlpha=.55;g.lineWidth=1;g.beginPath();g.moveTo(x,y+21);
-        g.lineTo(r.x,Math.min(...r.grp.map(i=>screen(i)[1]))-5);g.stroke();g.globalAlpha=1;
-        g.font=(mobile()?'14':'22')+'px Georgia';g.fillStyle=r.c;g.fillText(r.n,x,y,w/4-5)
-      })
+        const limit=w/Math.max(1,sorted.length)-16;
+        for(const r of sorted){
+          r.x=r.grp.reduce((s,i)=>s+screen(i)[0],0)/r.grp.length;
+          r.half=Math.min(limit,g.measureText(r.n).width)/2
+        }
+        let edge=10;
+        for(const r of sorted.sort((a,b)=>a.x-b.x)){
+          r.x=Math.max(edge+r.half,r.x);edge=r.x+r.half+12
+        }
+        edge=w-10;
+        for(const r of sorted.reverse()){
+          r.x=Math.min(edge-r.half,r.x);edge=r.x-r.half-12;
+          g.fillStyle=r.c;g.fillText(r.n,r.x,y,limit)
+        }
+      }
     }
    }
    for(let [x,y] of (whole?notes:[])){
@@ -2020,7 +2067,7 @@ function installerFamille(plan){
    animation=requestAnimationFrame(glide)
  }
  function details(i,travel=false){
-   if(i===undefined)return;
+   if(i===undefined||DATA.accesLimite&&!shown.has(i))return;
    if(!shown.has(i))scope(true,false);
    interrompre();
    let start=selId<0?root:selId;
@@ -2080,14 +2127,14 @@ function installerFamille(plan){
    list.innerHTML=hits.slice(0,100).map(i=>{
     let d=people[i],hint=[yrs(d),!d.vivant&&d.naissance?.lieu,parents[i].map(j=>short(j)).join(' et ')].filter(Boolean).join(' · ');
     return '<button data-n="'+i+'">'+esc(names[i])+'<small>'+esc(hint)+'</small></button>'
-   }).join('')||(whole?'<button disabled>Aucune personne trouvée</button>':'<button data-expand>Rechercher dans l’arbre complet</button>');
+   }).join('')||(whole||DATA.accesLimite?'<button disabled>Aucune personne trouvée</button>':'<button data-expand>Rechercher dans l’arbre complet</button>');
    list.hidden=false;list.scrollTop=0
  }
  search.oninput=results;search.onfocus=()=>{if(search.value)results()};
  search.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();list.querySelector('[data-n]')?.click()}};
  list.onclick=e=>{if(e.target.closest('[data-expand]')){const q=search.value;scope(true);search.value=q;results();search.focus();return}const b=e.target.closest('button[data-n]');if(!b)return;remember();dismiss();search.blur();details(+b.dataset.n,true)};
  function scope(expand,animate=true){
-   if(whole===expand)return;
+   if(DATA.accesLimite||whole===expand)return;
    closeDetails();dismiss();saved.length=0;$('f-retour').hidden=true;
    const from=[cx,cy,k,vertical()],before=segments.slice();
    whole=expand;shown=whole?new Set(allIds):familyIds;
@@ -2953,6 +3000,7 @@ function sousTitreBranche(q,n,b){
 /* Les pistes poussent dans les espaces libres : aucun ancêtre ne change de place.
    Chaque pousse part dans le sens de sa branche et choisit la direction la plus dégagée. */
 function placerPousses(v,A){
+  if(!MAXG)return;
   const plat=v===2||v===3,pris=[],liens=[];
   const pas=plat?Math.abs(A[P.find(p=>p.g===1).i*S]-A[0]):v===1?165:v===4?190:RING,vide=plat?24:58;
   for(const p of P){
@@ -3023,6 +3071,7 @@ function tracerSuite(tr,f=1){
 }
 function secteur(p){return L[5].secteurs?.[p.i]||[p.lo/leaves,p.hi/leaves]}
 function cadrePistes(v){
+  if(!MAXG)return [-165,-140,165,140];
   const limites=[...L[v].fit];
   if(pistesVisibles)for(const {pos:[x,y]} of extensions(v)){
     limites[0]=Math.min(limites[0],x-40);limites[1]=Math.min(limites[1],y-40);
