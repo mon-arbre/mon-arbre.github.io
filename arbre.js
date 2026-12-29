@@ -1729,6 +1729,41 @@ function installerFamille(plan){
    for(const i of allIds)points[i][0]=xs[i]
  }
  separerBranches();
+ // Réserver la jonction des branches aux couples de grands-parents.
+ const jonctions=parents[root].map(i=>parents[i].slice().sort((a,b)=>xs[a]-xs[b]))
+   .filter(pair=>pair.length===2&&pair.every(i=>ys[i]===-2*DY)&&tones[pair[0]]!==tones[pair[1]])
+   .sort(([a],[b])=>xs[a]-xs[b]);
+ const grands=new Set(jonctions.flat()),unions=new Map();
+ const mariage=(a,b)=>[a,b].some(i=>people[i].mariages?.some(m=>m.avec===people[i===a?b:a].id));
+ const espaceUnions=jonctions.length>0&&grands.size===2*jonctions.length;
+ if(espaceUnions){
+   const others=allIds.filter(i=>ys[i]===-2*DY&&!grands.has(i)).sort((a,b)=>xs[a]-xs[b]);
+   if([...grands].every(i=>mates[i].every(j=>grands.has(j)))){
+     const centre=jonctions.reduce((s,[a,b])=>s+xs[a]+xs[b],0)/grands.size;
+     const space=jonctions.length===2?2.45:0;
+     let left=-space-1.95,right=space+1.95;
+     const placed=new Set();
+     for(const i of others){
+       if(placed.has(i))continue;
+       const group=new Set([i]);
+       for(const j of group)for(const m of mates[j])if(others.includes(m))group.add(m);
+       const sign=xs[i]<centre?-1:1;
+       for(const j of [...group].sort((a,b)=>sign*(xs[a]-xs[b]))){
+         placed.add(j);xs[j]=(sign<0?left--:right++)*DX
+       }
+       if(sign<0)left-=.23;else right+=.23
+     }
+     jonctions.forEach(([a,b],n)=>{
+       const x=n?space:-space;
+       xs[a]=(x-.53)*DX;xs[b]=(x+.53)*DX
+     })
+   }
+   for(const i of allIds){
+     if(ys[i]<-2*DY)ys[i]-=1.5*DY;
+     points[i]=[xs[i],ys[i]]
+   }
+ }
+ for(const [a,b] of jonctions)unions.set(a,mariage(a,b));
  const unknown=(i,j)=>{const d=people[i];return d.rattachement_a_verifier||d[d.pere===people[j].id?'statut_pere':'statut_mere']!=='prouve'};
  const segments=[],lanes=new Map(),sets=new Map(),traces=new Map();
  const edge=(i,j)=>Math.min(i,j)*people.length+Math.max(i,j);
@@ -1775,10 +1810,11 @@ function installerFamille(plan){
    const start=[[px,py]],trunk=ps.length===2?px:xs[ps[0]];
    let tx=trunk;
    for(let y=py+DY;y<cy;y+=DY){
+    if(y>-4.5*DY&&y<-2*DY&&espaceUnions)continue;
     let target=clearGutter(y,tx+(xs[cs[0]]-tx)*.35),bend=track(y-DY,Math.min(tx,target),Math.max(tx,target));
     start.push([tx,bend],[target,bend]);tx=target
    }
-   const ends=[tx,...cs.map(i=>xs[i])],rail=track(cy-DY,Math.min(...ends),Math.max(...ends));
+   const ends=[tx,...cs.map(i=>xs[i])],rail=track(cy===-2*DY&&espaceUnions?cy-2.5*DY:cy-DY,Math.min(...ends),Math.max(...ends));
    let color=tones[cs[0]],uncertain=cs.every(i=>ps.some(j=>unknown(i,j)));
    segment([...ps,...cs],[...start,[tx,rail]],color,uncertain?1:0);
    const left=Math.min(...ends),right=Math.max(...ends);
@@ -1972,6 +2008,51 @@ function installerFamille(plan){
    g.restore()
  }
  const prominent=people.map((d,i)=>i).sort((a,b)=>(b===root?1000:kids[b].length)-(a===root?1000:kids[a].length));
+ const zonesCouple=[];
+ function montrerUnions(g){
+   zonesCouple.length=0;
+   if(!espaceUnions||transition||selId>=0)return;
+   const small=k<.245;
+   const font=mobile()?12:14;
+   g.save();g.font='600 '+font+'px Figtree,system-ui';g.textBaseline='middle';
+   const pairs=jonctions.map(([a,b])=>{
+     const [u,v]=screen(a),[r]=screen(b);
+     const names=[a,b].map(i=>people[i].nom||people[i].prenoms.split(' ')[0]);
+     const half=Math.min(w/4-13,Math.max(...names.map(n=>g.measureText(n).width))+20);
+     return {a,b,x:(u+r)/2,v,half,names}
+   });
+   for(const [j,{a,b,x,v,half,names}] of pairs.entries()){
+     if(x<0||x>w||v<0||v>h+110)continue;
+     let u=x,y=v;
+     if(small){
+       const gap=Math.min(1.05*DY*vertical(),46);
+       y=v-Math.max(15,gap);
+       if(y<95)continue;
+       if(pairs.length===2){
+         const mid=(pairs[0].x+pairs[1].x)/2;
+         u=j?Math.max(x,mid+half+6):Math.min(x,mid-half-6)
+       }
+       u=Math.max(half+4,Math.min(w-half-4,u));
+       for(const i of [a,b]){
+         const [end]=screen(i);
+         g.fillStyle=tones[i];g.beginPath();g.arc(end,v,2.4,0,Math.PI*2);g.fill()
+       }
+       g.fillStyle='#09241f';g.strokeStyle='#547268';g.lineWidth=1;
+       g.beginPath();g.roundRect(u-half,y-11,half*2,22,10);g.fill();g.stroke();
+       for(const [idx,i] of [a,b].entries()){
+         g.fillStyle=tones[i];g.textAlign=idx?'left':'right';
+         g.fillText(names[idx],u+(idx?12:-12),y,half-17);
+       }
+       zonesCouple.push({x:u,y,half,a,b})
+     }
+     if(!unions.get(a))continue;
+     if(!small&&(screen(b)[0]-screen(a)[0]-202*k<17))continue;
+     g.fillStyle='#0d2b24';g.beginPath();g.arc(u,y,8,0,Math.PI*2);g.fill();
+     g.lineWidth=1.55;g.strokeStyle='#f6d893';
+     for(const dx of [-3,3]){g.beginPath();g.arc(u+dx,y,4.2,0,Math.PI*2);g.stroke()}
+   }
+   g.restore()
+ }
  function drawFamily(){
    const g=ctx;
    g.setTransform(ratio,0,0,ratio,0,0);g.clearRect(0,0,w,h);
@@ -2005,7 +2086,7 @@ function installerFamille(plan){
        g.font='600 '+Math.min(13,Math.max(10,k*31))+'px Figtree,system-ui';g.textAlign='center';g.fillStyle='#062019';g.textBaseline='middle';
        if(both)g.fillText(people[i].prenoms.split(' ')[0],u,v-(people[i].nom?7:0),width-6);
        if(people[i].nom)g.fillText(people[i].nom,u,v+(both?7:0),width-6)
-     }else if(selected||k>.075&&(kids[i].length>Math.max(0,3-Math.floor(k*16))||focusSet.has(i))){
+    }else if(selected||k>.075&&(!espaceUnions||ys[i]!==-2*DY)&&(kids[i].length>Math.max(0,3-Math.floor(k*16))||focusSet.has(i))){
        const txt=selected?short(i):people[i].nom;
        if(!txt)continue;
        g.font='600 13px Figtree,system-ui';let width=g.measureText(txt).width+14;
@@ -2049,6 +2130,7 @@ function installerFamille(plan){
      if(k<.18)continue;
      g.fillStyle='#ffda93';g.font='14px Figtree,system-ui';g.textAlign='center';g.fillText('Rattachement inconnu',((x-plan.pos[root][0])*DX-cx)*k+w/2,((y-plan.pos[root][1])*DY-cy)*vertical()+h/2)
    }
+   montrerUnions(g);
    drawMini();
    $('f-compte').textContent=shown.size+' personnes';
    $('f-aide').textContent=voyage?short(voyage.i):overview()?(mobile()?'':shown.size+' personnes · Zoomez sur une branche'):k<.46?'Touchez une case pour vous rapprocher':'';
@@ -2272,6 +2354,11 @@ function installerFamille(plan){
    pinchRoot=false;pointers.delete(e.pointerId);if(pointers.size){previous=gesture();moved=true;return}
    box.classList.remove('drag');
    if(moved||e.type==='pointercancel')return;
+   const couple=zonesCouple.find(r=>Math.abs(e.clientX-r.x)<=r.half&&Math.abs(e.clientY-r.y)<=12);
+   if(couple){
+     const {a,b}=couple;
+     remember();jump((xs[a]+xs[b])/2,ys[a],Math.min(1,(w-28)/(xs[b]-xs[a]+206)));return
+   }
    const i=hit(e.clientX,e.clientY);
    if(k<.46){remember();let pt=world(e.clientX,e.clientY);
      if(i>=0&&selId>=0){details(i);return}
