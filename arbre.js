@@ -124,157 +124,77 @@ const VIEWS=[
 {t:'Vitrail'}];
 const V=VIEWS.length,only=v=>VIEWS.map((_,i)=>+(i==v));
 let W=0,H=0,dpr=1,L=[],cur=new Float32Array(N*S),from=new Float32Array(N*S);
-// Espacer les personnes d'une génération sans intervertir les familles.
-// Les deux vues ont des rayons et des ouvertures différents.
+// Le parcours père puis mère définit un ordre commun à toutes les générations.
+// Un parent commun conserve sa seule place et ses autres liens restent des renvois.
+const niveaux=Array.from({length:MAXG+1},()=>[]);
+for(const p of P)if(p.g)niveaux[p.g].push(p);
 function positionsRadiales(vivant){
-  const base=P.map(p=>(p.u+.5)/leaves),place=base.slice();
-  const niveaux=Array.from({length:MAXG+1},()=>[]);
-  for(const p of P)if(p.g)niveaux[p.g].push(p);
-  for(const rang of niveaux)rang.sort((a,b)=>a.u-b.u);
-  // Répartir les décalages entre les deux côtés de chaque groupe serré.
-  // Une passe vers les parents puis vers les enfants recentre les attaches.
-  for(let tour=0;tour<4;tour++)for(let j=1;j<=MAXG;j++){
-    const gen=tour%2?MAXG+1-j:j,rang=niveaux[gen];
-    if(!rang.length)continue;
-    const longueur=vivant?Math.PI*1.12*(170+gen*165-45):TAU*gen*RING;
-    // Les générations extérieures sont plus denses. Limiter leur déplacement
-    // pour que les rameaux restent dans le prolongement de leur famille.
-    const espace=vivant?Math.max(33,102-8*gen):clamp(245-19*gen,73,128);
-    const pas=Math.min(.86/rang.length,espace/longueur);
-    const blocs=[];
-    let decalage=0;
-    for(let i=0;i<rang.length;i++){
-      const p=rang[i],enfant=p.ch,parents=[p.fa,p.mo].filter(Boolean);
-      if(i)decalage+=pas*(enfant===rang[i-1].ch?1:1.15);
-      let cible=base[p.i],poids=1;
-      if(enfant.g){cible+=.6*place[enfant.i];poids+=.6}
-      if(parents.length){
-        cible+=1.5*parents.reduce((s,q)=>s+place[q.i],0)/parents.length;
-        poids+=1.5
-      }
-      place[p.i]=decalage;
-      let bloc={debut:i,somme:cible/poids-decalage,n:1};
-      while(blocs.length){
-        const precedent=blocs[blocs.length-1];
-        if(precedent.somme/precedent.n<=bloc.somme/bloc.n)break;
-        blocs.pop();bloc.debut=precedent.debut;bloc.somme+=precedent.somme;bloc.n+=precedent.n
-      }
-      blocs.push(bloc)
+  // Concilier la largeur du rameau complet et le milieu des parents immédiats.
+  const base=P.map(p=>mix((p.lo+p.hi)/2,p.u+.5,.36)/leaves),place=base.slice();
+  const rayon=g=>vivant?170+165*g:RING*g;
+  const ouverture=vivant?1.12*Math.PI:TAU;
+  const contraintes=niveaux.map((rang,g)=>{
+    if(!rang.length)return;
+    const cumul=[];let total=0;
+    for(const [i,p] of rang.entries()){
+      const q=rang[i-1];
+      if(q)total+=p.ch===q.ch?1:p.q===q.q?1.14:2.75;
+      cumul.push(total)
     }
-    for(const b of blocs){
-      const origine=clamp(b.somme/b.n,pas/2,1-pas/2-decalage);
-      for(let i=b.debut;i<b.debut+b.n;i++)place[rang[i].i]+=origine
+    // Ne pas saturer un anneau dense : les liens doivent encore pouvoir
+    // s'ouvrir et rejoindre les rangs, parfois bien plus courts, de chaque côté.
+    const espace=vivant?clamp(96-6*g,37,85):clamp(164-10*g,70,126);
+    const pas=Math.min(.57/(total+1),espace/(ouverture*rayon(g)));
+    const marges=cumul.map(x=>(x+.5)*pas);
+    const vide=base[rang[0].i]+1-base[rang.at(-1).i];
+    return {marges,libre:1-(total+1)*pas,debord:vivant?0:Math.min(.125,vide*.42)}
+  });
+  const axe=p=>place[p.i];
+  const tension=(p,q)=>1+Math.min(2.5,Math.abs(axe(p)-axe(q))*ouverture*Math.min(p.g,q.g)*.85);
+  // Chaque triplet enfant-parent-aïeul tend à garder sa direction. Un aller
+  // puis un retour répartissent l'effort sur les deux côtés de la fourche.
+  const rigidite=1.1;
+  for(let tour=0;tour<54;tour++)for(let j=1;j<=MAXG;j++){
+    const g=tour%2?MAXG+1-j:j,rang=niveaux[g],blocs=[];
+    const {marges,libre,debord}=contraintes[g];
+    for(const [i,p] of rang.entries()){
+      let poids=(p.fa||p.mo) ? .12 : .27,somme=base[p.i]*poids;
+      if(g>1){
+        const w=rayon(g-1)/rayon(g)*tension(p,p.ch);
+        poids+=w;somme+=w*axe(p.ch)
+      }
+      if(g>2){poids+=rigidite;somme+=rigidite*(2*axe(p.ch)-axe(p.ch.ch))}
+      for(const q of [p.fa,p.mo])if(q){
+        const w=tension(p,q);
+        poids+=w;somme+=w*axe(q);
+        if(g>1){poids+=4*rigidite;somme+=2*rigidite*(axe(p.ch)+axe(q))}
+        for(const t of [q.fa,q.mo])if(t){
+          poids+=rigidite;somme+=rigidite*(2*axe(q)-axe(t))
+        }
+      }
+      // Régression isotone pondérée après retrait des espaces réservés.
+      const b={debut:i,poids,somme:somme-poids*marges[i]};
+      while(blocs.length&&blocs.at(-1).somme*b.poids>b.somme*blocs.at(-1).poids){
+        const a=blocs.pop();b.debut=a.debut;b.poids+=a.poids;b.somme+=a.somme
+      }
+      blocs.push(b)
+    }
+    // Le cercle peut se prolonger dans un secteur vide sans rejoindre le
+    // début de la rangée. L'arbre vivant, lui, reste dans son éventail.
+    let limite=libre+debord;
+    for(let k=0;k<blocs.length;k++){
+      const b=blocs[k],x=clamp(b.somme/b.poids,-debord,limite);
+      if(!k)limite=Math.min(limite,libre+x);
+      for(let i=b.debut;i<(blocs[k+1]?.debut??rang.length);i++)place[rang[i].i]=x+marges[i]
     }
   }
   return place
 }
 const cercle=positionsRadiales(false),ramure=positionsRadiales(true);
-// Seul le rameau de Daniel se retourne pour ouvrir les branches alliées à gauche.
-const pivotChauvin=P.find(p=>p.id==='daniel'&&p.q===2&&p.fa?.id==='louis_chauvin');
-const bordDaniel=[];
-if(pivotChauvin){
-  const mesurerRameau=p=>{
-    if(!p)return;
-    bordDaniel[p.g]=Math.min(bordDaniel[p.g]??Infinity,cercle[p.i]);
-    mesurerRameau(p.fa);mesurerRameau(p.mo)
-  };
-  mesurerRameau(pivotChauvin)
-}
-if(B.has('daniel')&&B.has('mohammed')&&B.has('abel_bellamy')){
-  const axes=[
-    [90,137,[0,0,-4,8,9]],
-    [137,179,[0,0,-2,3,4]],
-    [179,365,[0,0,18,36,43,44,28,16,8,3]],
-    [365,450,[0,0,5,0,7,14,16,17,17,16,11,6,3]]
-  ];
-  for(const p of P){
-    if(p.g<2)continue;
-    if(pivotChauvin&&p.q===2){
-      let a=p;
-      while(a.g>3)a=a.ch;
-      const angle=cercle[p.i]*360+90;
-      if(a===pivotChauvin){
-        const axe=[0,0,0,238,233,229,224,219,215,211][p.g]||208;
-        cercle[p.i]=(axe-90)/360-(cercle[p.i]-bordDaniel[p.g])*1.5;
-      }else{
-        const deplacement=[0,0,11,14,21,19,12,10,7,3][p.g]||0;
-        cercle[p.i]+=deplacement*clamp((365-angle)/130)/360;
-      }
-      continue;
-    }
-    const [lo,hi,delta]=axes[p.q],a=cercle[p.i]*360+90;
-    const shift=delta[p.g]||0;
-    const taper=shift<0?clamp((a-lo)/22):clamp((hi-a)/(p.q===2?140:p.q===3?80:27));
-    cercle[p.i]+=shift*taper/360;
-  }
-}
-
-// Espacer une rangée sans jamais échanger deux noms.
-function repartir(ligne,pas,bas,haut){
-  if(!ligne.length)return;
-  pas=Math.min(pas,(haut-bas)/Math.max(1,ligne.length-1));
-  const blocs=[];
-  ligne.forEach((q,i)=>{
-    const b={debut:i,n:1,s:q.cible-i*pas};
-    while(blocs.length&&blocs.at(-1).s/blocs.at(-1).n>b.s/b.n){
-      const a=blocs.pop();b.debut=a.debut;b.n+=a.n;b.s+=a.s
-    }
-    blocs.push(b)
-  });
-  for(const b of blocs)for(let i=b.debut;i<b.debut+b.n;i++)
-    ligne[i].angle=clamp(b.s/b.n,bas,haut-(ligne.length-1)*pas)+i*pas
-}
-if(B.has('abel_bellamy')&&B.has('gelinaud_ma')){
-  const rangs=Array.from({length:MAXG+1},(_,g)=>P.filter(p=>p.q===3&&p.g===g).sort((a,b)=>a.u-b.u));
-  const deg=p=>90+360*cercle[p.i],initial=P.map(deg);
-  for(let tour=0;tour<30;tour++)for(let n=3;n<=MAXG;n++){
-    const g=tour%2?MAXG+3-n:n;
-    const ligne=rangs[g].map(p=>{
-      const parents=[p.fa,p.mo].filter(Boolean);
-      const cible=(.09*initial[p.i]+deg(p.ch)+parents.reduce((s,q)=>s+deg(q),0))/(1.09+parents.length);
-      return {p,cible}
-    });
-    const limite=Math.max(([0,0,0,0,0,0,369,365,360,371,376][g]||332),...P.filter(p=>p.q===2&&p.g===g).map(p=>deg(p)+6));
-    const fin=Math.min(512,...P.filter(p=>p.q<2&&p.g===g).map(p=>deg(p)+352));
-    // Au bord du secteur, les familles qui se prolongent ont besoin de deux sorties.
-    const extra=g===8?1.55:g===7?1.7:0;
-    let marge=0;
-    for(const o of ligne){
-      if(o.p.fa&&o.p.mo&&marge<12)marge+=extra;
-      o.marge=marge;o.cible-=marge
-    }
-    repartir(ligne,Math.min(11,Math.max(86,162-9*g)*180/(Math.PI*g*RING)),limite,fin-marge);
-    for(const o of ligne)o.angle+=o.marge;
-    for(const a of ligne)cercle[a.p.i]=(a.angle-90)/360
-  }
-}
-// Lissage par génération en conservant l'ordre existant et l'orientation Chauvin.
-{
-  const thomas=B.has('abel_bellamy');
-  const angle=p=>90+360*cercle[p.i],initial=P.map(angle);
-  const niveaux=Array.from({length:MAXG+1},(_,g)=>P.filter(p=>p.g===g).sort((a,b)=>angle(a)-angle(b)));
-  for(let tour=0;tour<18;tour++)for(let n=4;n<=MAXG;n++){
-    const g=tour%2?MAXG+4-n:n,rang=niveaux[g];
-    if(!rang.length)continue;
-    const ligne=rang.map(p=>{
-      const parents=[p.fa,p.mo].filter(Boolean);
-      const fixe=thomas&&(p.q<2||p.q===3&&initial[p.i]<432);
-      const poids=fixe?1e6:thomas&&p.q===2?.18:.36;
-      const cible=(poids*initial[p.i]+angle(p.ch)+parents.reduce((s,q)=>s+angle(q),0))/(poids+1+parents.length);
-      return {p,cible}
-    });
-    let marge=0;
-    for(let i=0;i<ligne.length;i++){
-      if(i){
-        const ecart=initial[rang[i].i]-initial[rang[i-1].i];
-        marge+=Math.min(ecart,Math.max(83*180/(Math.PI*g*RING),ecart*.62))
-      }
-      ligne[i].marge=marge;ligne[i].cible-=marge
-    }
-    const debut=initial[rang[0].i],fin=initial[rang.at(-1).i];
-    repartir(ligne,0,debut,fin-marge);
-    for(const o of ligne)cercle[o.p.i]=(o.angle+o.marge-90)/360
-  }
+// Garder du feuillage sur les branches isolées sans recouvrir les voisins.
+for(const rang of niveaux)for(const [i,p] of rang.entries()){
+  const voisin=Math.min(ramure[p.i]-(ramure[rang[i-1]?.i]??-1),(ramure[rang[i+1]?.i]??2)-ramure[p.i]);
+  p.feuille=clamp(voisin*Math.PI*1.12*(170+165*p.g)*.53,21,52)
 }
 
 const metroRow=[];
@@ -286,11 +206,11 @@ const metroRow=[];
 function layouts(){
   const asp=clamp(W/Math.max(200,H-210),.55,2.1),pol=(a,r)=>[Math.cos(a)*r,Math.sin(a)*r],hgt=leaves*30;
   const mid=p=>(p.lo+p.hi)/2/leaves*TAU+Math.PI/2;
-  const span=REG.map((_,q)=>{const a=P.filter(p=>p.g>1&&p.q==q).map(p=>p.u);return[Math.min(...a),Math.max(...a)]});
-  const arm=p=>{if(p.g<2)return p.g?(p.sex?0:Math.PI)+.2:0;const[a,b]=span[p.q];return[2.5,3.9,-.65,.75][p.q]+((p.u-a)/(b-a||1)-.5)*1.12*Math.min(1,.35+p.g*.09)+p.g*.27};
+  const centres=REG.map((_,q)=>P.find(p=>p.g===2&&p.q===q)).map(p=>p?cercle[p.i]:0);
+  const arm=p=>Math.PI/2+TAU*(p.g<2?cercle[p.i]:mix(centres[p.q],cercle[p.i],.76))+p.g*.245;
   L=VIEWS.map((_,v)=>{const A=new Float32Array(N*S),xy=[];
     const ang=p=>v==1?mix(-Math.PI*1.06,Math.PI*.06,ramure[p.i]):v==5?mid(p):v==4?arm(p):cercle[p.i]*TAU+Math.PI/2;
-    const rad=p=>v==1?(p.g?170+p.g*165+((p.i*37)%90-45):0):v==4?(p.g?110+p.g*190+((p.i*53)%110-55):0):p.g*RING;
+    const rad=p=>v==1?(p.g?170+p.g*165:0):v==4?(p.g?110+p.g*190:0):p.g*RING;
     P.forEach(p=>{xy[p.i]=v==1?(p.g?(([x,y])=>[x*1.12,y-650])(pol(ang(p),rad(p))):[0,150]):
       v==2?[-p.g*hgt*asp/13,(p.u-leaves/2)*30+Math.sin(p.g*1.3+p.u*.05)*24]:
       v==3?[-p.g*hgt*asp/13,metroRow[p.i]*30]:pol(ang(p),rad(p))});
@@ -298,7 +218,7 @@ function layouts(){
     P.forEach(p=>{const[x,y]=xy[p.i],[cx,cy]=p.ch?xy[p.ch.i]:[x,y];let a=[x,y],b=[x,y],w=3;
       if(p.ch){
       if(v==0||v==5){const m=(rad(p)+rad(p.ch))/2;a=pol(direction(p.ch),p.g==1?0:m);b=pol(direction(p),m);w=2+Math.sqrt(p.n)*1.6}
-      if(v==1){if(p.g==1){a=[0,-350];b=[x*.25,-560]}else{const q=pol(direction(p.ch),90),r=pol(direction(p),70);a=[cx+q[0],cy+q[1]];b=[x-r[0],y-r[1]]}w=3+Math.pow(p.n,.62)*2.1}
+      if(v==1){if(p.g==1){a=[0,-350];b=[x*.25,-560]}else{const q=pol(direction(p.ch),66),r=pol(direction(p),66);a=[cx+q[0]*1.12,cy+q[1]];b=[x-r[0]*1.12,y-r[1]]}w=3+Math.pow(p.n,.62)*2.1}
       if(v==2){a=[mix(cx,x,.5),cy];b=[mix(cx,x,.5),y];w=5+Math.pow(p.n,.7)*3.4}
       if(v==3){w=9;if(Math.abs(y-cy)<1){a=[mix(cx,x,.33),y];b=[mix(cx,x,.66),y]}else{const s=Math.sign(y-cy)*24;a=[cx,y-s];b=[cx-24,y]}}
       if(v==4){const r0=rad(p.ch),r1=rad(p),a0=p.g==1?direction(p):direction(p.ch),a1=direction(p);a=pol(mix(a0,a1,.2),mix(r0,r1,.4));b=pol(mix(a0,a1,.8),mix(r0,r1,.7));w=1.5+Math.sqrt(p.n)*.9}}
@@ -314,7 +234,7 @@ const MORPH_MS=1900, PERSON_MS=1250, GENERATION_MS=620;
 
 const compact=()=>W<761&&H>540;
 let dureeVue=MORPH_MS;
-const fit=v=>{const [a,b,c,d]=cadrePistes(v),small=compact(),top=small?(pistesVisibles?122:76):v==2||v==3?74:30,bot=small?(pistesVisibles?214:180):90,pad=small?22:45,side=!small&&(v==2||v==3)?160:0,k=Math.min((W-pad*2-side)/(c-a+80),Math.max(100,H-top-bot)/(d-b+80));
+const fit=v=>{const [a,b,c,d]=cadrePistes(v),small=compact(),top=small?(pistesVisibles?122:76):v==2||v==3?74:30,bot=small?(pistesVisibles?214:180):v===1?133:90,pad=small?22:45,side=!small&&(v==2||v==3)?160:0,k=Math.min((W-pad*2-side)/(c-a+80),Math.max(100,H-top-bot)/(d-b+80));
   return{x:(a+c)/2+side/2/k,y:(b+d)/2-(top-bot)/2/k,k}};
 /* trajet de van Wijk : on recule, on avance, on se pose */
 const goTo=(t,ms=1500)=>{vel=[0,0];fly=null;if(still||!ms){cam={...t};return}
@@ -1884,7 +1804,7 @@ function draw(t,dt){
     const choisi=p===sel;
     if(glass>.5&&!me){if(choisi){g.globalAlpha=1;g.lineWidth=3;g.strokeStyle='#fff';const cx=X(0),cy=Y(0),a=secteur(p)[0]*TAU+Math.PI/2,b=secteur(p)[1]*TAU+Math.PI/2;g.beginPath();g.arc(cx,cy,(p.g+.5)*RING*k,a,b);g.arc(cx,cy,(p.g-.5)*RING*k,b,a,true);g.closePath();g.stroke()}continue}
     // Demande de Thomas : afficher les pistes ne change ni la place des ancêtres ni la taille des feuilles.
-    if(wt[1]>.05&&!ancetreParId.has(p.d.pere)&&!ancetreParId.has(p.d.mere)){g.fillStyle=p.col;const l=52*k*wt[1]*gr;for(let j=0;j<3;j++){const a=(p.i*1.7+j*2.1)+(quiet?0:Math.sin(t*.0013+p.i)*.16);g.beginPath();g.ellipse(x+Math.cos(a)*l*.7,y+Math.sin(a)*l*.7,l,l*.46,a,0,TAU);g.globalAlpha=(act&&!hi?.12:.62+j*.13);g.fill()}}
+    if(wt[1]>.05&&!ancetreParId.has(p.d.pere)&&!ancetreParId.has(p.d.mere)){g.fillStyle=p.col;const l=(p.feuille??52)*k*wt[1]*gr;for(let j=0;j<3;j++){const a=(p.i*1.7+j*2.1)+(quiet?0:Math.sin(t*.0013+p.i)*.16);g.beginPath();g.ellipse(x+Math.cos(a)*l*.7,y+Math.sin(a)*l*.7,l,l*.46,a,0,TAU);g.globalAlpha=(act&&!hi?.12:.62+j*.13);g.fill()}}
     if(gal>.05&&!me){const tw=quiet?1:.75+.25*Math.sin(t*.002+p.i*2.1);g.fillStyle=p.col;g.globalAlpha=al*gal*.2*tw;g.beginPath();g.arc(x,y,r*2.8+1.5,0,TAU);g.fill()}
     g.globalAlpha=al;g.beginPath();g.arc(x,y,r,0,TAU);
     if(!me&&gal<.5&&(!p.ok||wt[3]>.5)){g.fillStyle='#0d2b24';g.fill();g.lineWidth=r>3?Math.max(1.4,r*.3):Math.max(.7,r*.45);g.strokeStyle=wt[3]>.5&&p.ok?CREAM:p.col;g.stroke()}
