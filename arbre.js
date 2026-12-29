@@ -3167,15 +3167,25 @@ function chercherAccueil(){
   if(!optionsAccueil.length)suggestions.innerHTML='<div class="vide">Aucun arbre trouvé sous ce nom. Essayez un autre prénom ou celui d’un proche.</div>';
 }
 champ.oninput=chercherAccueil;
-champ.onkeydown=e=>{if(e.key==='ArrowDown'){e.preventDefault();suggestions.firstElementChild?.focus()}};
+champ.onkeydown=e=>{
+  if(e.key==='ArrowDown'){e.preventDefault();suggestions.firstElementChild?.focus()}
+  if(partagePossible&&e.key==='Enter'&&!e.isComposing){e.preventDefault();$('sansPartage').click()}
+};
 suggestions.onkeydown=e=>{
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){
     e.preventDefault();(e.key==='ArrowDown'?e.target.nextElementSibling:e.target.previousElementSibling||champ)?.focus()
   }
 };
+function actualiserEntree(){
+  if(!partagePossible)return;
+  const actif=$('memo').checked;
+  $('libelleMemo').textContent='Retenir mon choix et partager ma visite';
+  $('accordVisite').hidden=false;
+  $('accordVisite').textContent=actif?'Si vous partagez cette visite, Thomas verra pendant 30 jours votre prénom, votre temps actif et les contenus consultés.':'Votre choix ne sera pas mémorisé et cette nouvelle visite restera privée.';
+  $('entrer').textContent=actif?'Entrer et partager ma visite':'Entrer sans partager';
+  $('sansPartage').hidden=!actif;
+}
 function ouvrirAccueil(changer=false){
-  $('accordVisite').hidden=!partagePossible;
-  $('partageVisite').checked=false;
   $('etatVisite').textContent='';
   champ.value='';chercherAccueil();$('memo').checked=true;
   try{
@@ -3184,6 +3194,7 @@ function ouvrirAccueil(changer=false){
     const correspondances=vivants.filter(o=>o.repere===pref);
     if(!changer&&correspondances.length===1)choisirAccueil(correspondances[0])
   }catch{}
+  actualiserEntree();
   $('accueil').showModal()
 }
 $('accueil').onkeydown=e=>e.stopPropagation();
@@ -3193,9 +3204,9 @@ $('entree').onsubmit=e=>{
   const o=selection||(optionsAccueil.length===1?optionsAccueil[0]:null);
   if(!o){$('precision').textContent=optionsAccueil.length?'Choisissez votre fiche dans la liste.':'Saisissez un prénom ou un nom.';champ.focus();return}
   try{localStorage.setItem(cleEssai,$('memo').checked?o.repere:'off')}catch{}
-  partirDe(o.d,false,o.famille,partagePossible&&$('partageVisite').checked)
+  partirDe(o.d,false,o.famille,partagePossible&&$('memo').checked&&e.submitter===$('entrer'))
 };
-$('memo').onchange=()=>{try{if(!$('memo').checked)localStorage.setItem(cleEssai,'off');else localStorage.removeItem(cleEssai)}catch{}};
+$('memo').onchange=()=>{actualiserEntree();try{if(!$('memo').checked)localStorage.setItem(cleEssai,'off');else localStorage.removeItem(cleEssai)}catch{}};
 $('libre').onclick=()=>partirDe(initial,true);
 const ro=new ResizeObserver(size);ro.observe($('app'));size();label();requestAnimationFrame(t=>{last=t;frame(t)});
 commencerVisite();
