@@ -475,7 +475,7 @@ nav button{padding:0 6px;font-size:12px}
 }
 @media(min-width:761px) and (min-height:541px){#find:has(#montrerPistes:not([hidden])){width:min(390px,49vw)}}
 #hits{grid-column:1/-1;max-height:54dvh;overflow-y:auto}
-#montrerPistes{border:1px dashed #ffd182;color:#ffe1a6;background:#102f26;font:600 14px Figtree,system-ui;padding:0 10px}
+#montrerPistes{font:500 14px Figtree,system-ui}
 #montrerPistes[aria-pressed=true]{color:#35210b;background:#ffda93;border-style:solid}
 @media(max-width:520px),(max-height:540px){#montrerPistes{font-size:13px;padding:0 7px}#q{padding:0 8px;font-size:16px}}
 #ll .piste{display:flex;align-items:center;gap:9px;color:#ffe0a6;border-bottom:1px solid #fff2}
@@ -531,6 +531,13 @@ nav button{padding:0 6px;font-size:12px}
   <div id="pisteCorps" tabindex="0" role="region" aria-label="Famille documentée et sources"></div>
 </dialog>
 <style>
+/* L’accueil précède le téléchargement des données. Garder la géométrie
+   du canevas pour calculer son premier cadrage hors de vue. */
+html:not(.entree-prete) #app{visibility:hidden;opacity:0;pointer-events:none}
+html:not(.entree-prete):is(:not([data-personne]),[data-personne=""]) #accueil:not([open]){
+ display:block;position:fixed;inset:0;pointer-events:none
+}
+html:not(.entree-prete) #accueil:not([open]) .centre>:not(.marque){visibility:hidden}
 #accueil{border:0;max-width:none;max-height:none;width:100%;height:100%;padding:0;margin:0;color:#fff8e6;background:radial-gradient(ellipse at center,#113f34 0%,#092b24f7 44%,#041f1ad6);overflow:auto}
 #accueil::backdrop{background:#082c2455;backdrop-filter:blur(3px)}
 #accueil .centre{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:26px 18px}
@@ -692,20 +699,20 @@ nav button{padding:0 6px;font-size:12px}
 #f-traits{width:100%;height:100%}
 #f-cases{overflow:visible;transform-origin:0 0;width:0;height:0}
 #f-zone:focus:not(:focus-visible){outline:none}
-#f-cases .pers{pointer-events:auto;position:absolute;display:flex;align-items:center;gap:12px;width:202px;height:90px;padding:0 14px;text-align:left;background:#09221c;border:1.6px solid #477062;border-radius:13px;color:var(--ink);box-shadow:0 4px 8px #081e1824;touch-action:none}
+#f-cases .pers{pointer-events:auto;position:absolute;display:flex;align-items:center;gap:12px;width:282px;height:116px;padding:0 16px;text-align:left;background:#09221c;border:1.6px solid #477062;border-radius:13px;color:var(--ink);box-shadow:0 4px 8px #081e1824;touch-action:none}
 #f-cases .pers:hover,#f-cases .pers:focus-visible,#f-cases .sel{border-color:var(--t);background:#163e34;box-shadow:0 0 0 2px var(--t)}
 #f-cases .moi{background:var(--ink);color:#103529;border-color:var(--ink)}
 #f-cases .moi:hover,#f-cases .moi.sel{background:#fffcef}
 #f-cases .pers .initiale{display:grid;place-items:center;background:color-mix(in srgb,var(--t) 15%,#092019);color:var(--t);font:22px var(--serif);width:42px;height:42px;flex-shrink:0;border-radius:50%}
-#f-cases .texte{flex:1;display:grid;line-height:1.14;gap:3px}
+#f-cases .texte{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);line-height:1.14;gap:3px}
 #f-cases .texte>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#f-cases strong{font:400 20px/1.1 var(--serif)}#f-cases .nom{font-size:15px}
+#f-cases strong{font:400 25px/1.1 var(--serif)}#f-cases .nom{font-size:19px}
 #f-cases small{color:#b4c9bb;font-size:13px}#f-cases .moi small{color:#345c50}
 #f-cases .doute{position:absolute;top:-11px;right:9px;background:#573e20;color:#ffdf9a;border-radius:12px;padding:2px 9px;font-size:12px}
 #f-cases.simple .initiale,#f-cases.simple small{display:none}
 #f-cases.simple .pers{text-align:center;padding:0 6px}
-#f-cases.simple strong{font:600 26px/1.1 Figtree,system-ui}
-#f-cases.simple .nom{font-size:21px}
+#f-cases.simple strong{font:600 31px/1.1 Figtree,system-ui}
+#f-cases.simple .nom{font-size:25px}
 #f-cases.simple .doute{font-size:16px;top:-18px}
 body:has(#app.en-famille) #salut{display:none!important}
 @media(max-width:1120px){#f-aide{display:none}}
@@ -796,12 +803,122 @@ body:has(#app.en-famille) #salut{display:none!important}
  #app.geo:not(.geo-story) #modes button{font-size:12px}
 }
 </style>
+<style>
+/* La barre des rubriques reste distincte des outils de la vue. */
+#modes .rub-icone,.prise{display:none}
+#montrerPistes,#fratries,#nav summary{display:flex;align-items:center;justify-content:center;gap:7px;line-height:1.2}
+#montrerPistes{border:1px solid #517566;background:#103329;color:#e3eddf;border-radius:11px;font-size:14px;font-weight:500;padding:0 12px}
+#montrerPistes[aria-pressed=true]{background:#ffdfa3;color:#19352b;border-color:#ffdfa3}
+#montrerPistes[aria-pressed=true] svg{stroke-width:2.1}
+#listePistes{background:#1b4236;color:#ffdfa3}
+#nav{background:transparent;padding:0}
+#nav summary{background:#0b241e;color:#eef3e7;border:1px solid #416455;border-radius:11px;padding:0 14px;min-width:145px;font-size:14px}
+#nav summary:after{margin-left:4px}
+#nav details div{min-width:100%;width:196px;right:50%;transform:translateX(50%)}
+#nav details div button{display:flex;align-items:center;justify-content:space-between;font-size:15px;min-height:45px}
+#nav details div button[aria-pressed=true]:after{content:"";width:11px;height:5px;border-left:2px solid;border-bottom:2px solid;transform:rotate(-45deg) translateY(-2px)}
+#find{z-index:5}
+#hits:not(:empty){border:1px solid var(--line);box-shadow:0 14px 30px #04161066}
+#app:not(.geo) #tools #tour{border-radius:11px}
+@media(max-width:760px) and (min-height:551px){
+ #app{--haut-tel:env(safe-area-inset-top,0px);--socle:calc(65px + env(safe-area-inset-bottom,0px))}
+ #app:not(.playing){--bottom:calc(var(--socle) + 10px)}
+ #app:not(.playing) #modes,#app.en-famille #modes{
+   display:flex;align-items:stretch;justify-content:space-evenly;position:absolute;inset:auto 0 0;width:100%;height:var(--socle);
+   padding:0 6px env(safe-area-inset-bottom,0px);border:0;border-top:1px solid #355248;border-radius:0;background:#09241e;z-index:7
+ }
+ #app:not(.playing) #modes button[id^="e-"]{
+   position:relative;display:flex;flex:1 1 0;align-items:center;justify-content:center;flex-direction:column;gap:4px;
+   background:none;color:#b1c8bd;font-size:clamp(11px,3.15vw,13px);line-height:1.2;padding:0 1px;border-radius:0;font-weight:500
+ }
+ #app:not(.playing) #modes button[id^="e-"][aria-pressed=true]{color:#ffdfa3;font-weight:600}
+ #modes button[id^="e-"][aria-pressed=true]:after{content:"";position:absolute;top:-1px;width:33px;height:2px;background:currentColor;border-radius:0 0 3px 3px}
+ #modes .rub-icone{display:block;width:23px;height:23px}
+ #app:not(.playing) #modes #depart{width:44px;margin:0;padding:0;align-self:center}
+ #app:not(.playing) #modes #depart:before{left:0}
+ #app #modes :focus-visible{outline-offset:-3px}
+ #app:not(.geo) #find{top:calc(10px + var(--haut-tel));left:12px;right:12px}
+ #q{border-color:#3a6052;padding:0 12px;font-size:16px}
+ #montrerPistes{padding:0 10px}
+ #nav{left:12px;right:auto;transform:none;display:block;bottom:auto;top:calc(61px + var(--haut-tel));max-width:48%}
+ #app:not(.geo):not(.playing) #nav summary,#app:not(.geo) #fratries{
+   padding:0 8px;min-width:0;background:transparent;border:0;color:#cbdbd0;font-size:clamp(12px,3.55vw,15px);font-weight:500
+ }
+ #app:not(.geo) #fratries[aria-pressed=true],#app:not(.geo):not(.playing) #nav details[open] summary{background:#224a3d;color:#fff4d8}
+ #nav summary:after{transform:translateY(-2px) rotate(135deg)}
+ #nav details[open] summary:after{transform:translateY(2px) rotate(-45deg)}
+ #nav details div{top:calc(100% + 3px);bottom:auto;left:0;right:auto;transform:none;max-height:calc(100dvh - var(--bottom) - 125px - var(--haut-tel))}
+ #app:not(.geo):not(.playing) #tools{display:flex;flex-wrap:nowrap;top:auto;bottom:var(--bottom);left:12px;right:12px;justify-content:space-between;align-items:center}
+ #app:not(.geo) #tools #fratries{position:fixed;right:12px;top:calc(61px + var(--haut-tel))}
+ #app:not(.geo) #tools #tour{font-size:clamp(12px,3.5vw,15px)!important;padding:0 clamp(8px,3.5vw,18px)!important}
+ #app:not(.geo) #z button{width:clamp(38px,11vw,46px)}
+ #app:not(.geo) #z #all{width:auto;padding:0 10px!important}
+ #app:not(.geo) #pistesAlgerie{position:absolute;bottom:52px;left:0}
+ #app:is(.reading,.playing,.geo) #nav,#app.reading:not(.geo) #tools,#app:has(#lines:not([hidden])) #nav{display:none}
+ #app.reading:not(.playing) #find:has(~ #card.ouvert){visibility:hidden}
+ #app #lines{bottom:var(--bottom);max-height:calc(100% - var(--bottom) - 74px - var(--haut-tel));padding-top:27px}
+ #app #lines-title{touch-action:none;user-select:none}
+ #app #lines #lx{top:14px}
+ #app:not(.playing) #card,#app.en-famille #card{bottom:var(--bottom);max-height:49%;left:10px;right:10px;border-radius:18px}
+ #app:not(.playing) #card.ouvert{max-height:calc(100% - var(--bottom) - var(--haut-tel) - 12px);height:calc(100% - var(--bottom) - var(--haut-tel) - 12px);z-index:6}
+ #app:not(.playing) #card header{padding:26px 52px 10px 17px;border-top-width:4px;touch-action:none;user-select:none}
+ #app:not(.playing) #card #x{top:17px}
+ #app:not(.playing) #card .body{min-height:0;overflow-y:auto;overscroll-behavior-y:contain}
+ #app.en-famille #f-outils,#app.en-famille #f-mini{bottom:var(--bottom)}
+ #app.en-famille #f-zone{mask-image:linear-gradient(to bottom,transparent 45px,black 88px,black calc(100% - 155px),transparent var(--fin-masque,calc(100% - 60px)))}
+ #app.en-famille #f-aide{top:calc(55px + var(--haut-tel))}
+ #app.geo #geoControls,#app.geo #filtre,#app.geo #libreFiltre{top:calc(10px + var(--haut-tel))}
+ #app.geo #recit{top:calc(9px + var(--haut-tel));bottom:var(--bottom)}
+ #app.geo #commune:is([data-vue=liste],.grande){top:calc(9px + var(--haut-tel))}
+ #app.geo #commune .barre,#app.geo #recit.article .barre{padding-top:19px;touch-action:none}
+ #app:not(.playing) #card .prise,#app.geo #commune .prise,#app.geo #recit .prise,#app #lines .prise{
+   position:absolute;display:grid;place-items:center;top:0;left:50%;transform:translateX(-50%);width:45%;height:28px;min-height:0;margin:0;padding:0;
+   background:none;border:0;border-radius:0;cursor:ns-resize;touch-action:none;z-index:2
+ }
+ #app .prise:before{content:"";border-radius:8px;width:40px;height:4px;background:#95b3a5}
+ #app #card .prise:before{background:#92a69a}
+ #app #commune .barre .prise,#app #recit.article .barre .prise{height:22px}
+ #explorer,#tour{touch-action:pan-x}
+ #app .en-main{user-select:none;transition:none!important}
+ #app.geo #commune.en-main{top:auto}
+ #app #card.en-main,#app.geo #commune.en-main{height:var(--taille-main)!important;max-height:none!important}
+}
+@media(max-width:355px) and (min-height:551px){
+ #app:not(.geo) #tools #tour{padding:0 7px!important;font-size:12px!important}
+ #app:not(.geo) #z button{width:35px}
+ #app:not(.geo) #z #all{padding:0 7px!important;font-size:12px!important}
+ #montrerPistes{padding:0 8px;gap:5px;font-size:13px}
+}
+@media(max-height:550px) and (max-width:760px){
+ #app.en-famille #modes{left:10px;right:auto;top:5px}
+ #app.en-famille #modes button{font-size:12px;padding:0 6px}
+ #f-recherche{top:8px;left:auto;right:10px;width:calc(100% - 305px);max-width:325px}
+ #f-resultats{max-height:calc(100dvh - 70px)}
+}
+@media(max-height:550px) and (max-width:519px){
+ #f-recherche{top:62px;left:10px;right:10px;width:auto;max-width:none}
+ #f-resultats{max-height:calc(100dvh - 130px)}
+}
+@media(max-height:550px) and (max-width:760px){#nav{left:50%;right:auto;transform:translateX(-50%)}#nav details div{max-height:calc(100dvh - 82px)}}
+
+#app button svg,#nav summary svg{pointer-events:none}
+#app button,#app summary{touch-action:manipulation}
+@media(max-width:760px) and (min-height:551px){
+ #app #explorer,#app #tour{touch-action:pan-x}
+ #app .prise{touch-action:none}
+ #app:not(.geo):not(.playing) #nav summary,#app:not(.geo) #fratries{background:#0b281ff2;color:#deebe1}
+ #app #nav details[open] summary,#app:not(.geo) #fratries[aria-pressed=true]{color:#ffe0a6}
+}
+@media(max-width:760px) and (min-height:551px){
+ #app:not(.playing) #card header h2{touch-action:none;max-height:none;overflow:visible}
+}
+</style>
 <div id="app">
 <div id="modes" role="group" aria-label="Rubriques">
-<button id="e-arbre" aria-pressed="true">Arbre</button>
-<button id="e-lieux" aria-pressed="false">Lieux</button>
-<button id="e-histoires" aria-pressed="false">Histoires</button>
-<button id="e-famille" aria-pressed="false" aria-controls="famille">Famille</button>
+<button id="e-arbre" aria-pressed="true"><svg aria-hidden="true" class="rub-icone" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="19" r="2"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><path d="M5 7v2q0 3 3 3h8q3 0 3-3V7M12 12v5"/></svg>Arbre</button>
+<button id="e-lieux" aria-pressed="false"><svg aria-hidden="true" class="rub-icone" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 10c0 5-7.5 12-7.5 12S4.5 15 4.5 10a7.5 7.5 0 1 1 15 0Z"/><circle cx="12" cy="10" r="2.6"/></svg>Lieux</button>
+<button id="e-histoires" aria-pressed="false"><svg aria-hidden="true" class="rub-icone" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6Q8 3 2 4.5v14Q8 17 12 20q4-3 10-1.5v-14Q16 3 12 6Zm0 0v14"/></svg>Histoires</button>
+<button id="e-famille" aria-pressed="false" aria-controls="famille"><svg aria-hidden="true" class="rub-icone" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7.5" r="3.5"/><path d="M2 20v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M16 4a3.5 3.5 0 0 1 0 7m2 3a5 5 0 0 1 4 5v1"/></svg>Famille</button>
 <button id="depart" aria-haspopup="dialog" aria-label="Déconnexion" title="Déconnexion">
 <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5"/></svg>
 <span>Déconnexion</span></button>
@@ -833,7 +950,7 @@ body:has(#app.en-famille) #salut{display:none!important}
 <aside id="recit" hidden aria-label="Histoires de famille" tabindex="-1"></aside>
 <div id="repere" hidden></div>
 <canvas id="c" tabindex="0" role="img" aria-label="Arbre généalogique. Flèches pour se déplacer, plus et moins pour zoomer, zéro pour tout voir."></canvas>
-<div id="find"><input id="q" type="search" autocomplete="off" placeholder="Nom, lieu ou année" aria-label="Chercher un nom, un lieu, une année"><button id="montrerPistes" aria-pressed="false" aria-controls="c lines">Afficher les pistes</button><div id="hits"></div></div>
+<div id="find"><input id="q" type="search" autocomplete="off" placeholder="Nom, lieu ou année" aria-label="Chercher un nom, un lieu, une année"><button id="montrerPistes" aria-pressed="false" aria-controls="c lines" aria-label="Afficher les pistes" title="Afficher les pistes"><svg aria-hidden="true" class="" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M6 15.5v-1A3 3 0 0 1 9 11.5h6a3 3 0 0 0 3-3"/></svg>Pistes</button><div id="hits"></div></div>
 <section id="card" hidden aria-live="polite" aria-labelledby="person"></section>
 <section id="journey" hidden aria-label="Au fil des générations">
   <div id="progress"></div>
@@ -845,7 +962,7 @@ body:has(#app.en-famille) #salut{display:none!important}
   <button id="stop" aria-label="Quitter le parcours" title="Quitter le parcours">×</button>
 </section>
 <div id="tools"><canvas id="m" aria-hidden="true"></canvas>
-<button id="fratries" aria-pressed="false" aria-controls="c">Frères et sœurs</button>
+<button id="fratries" aria-pressed="false" aria-controls="c"><svg aria-hidden="true" class="" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7.5" r="3.5"/><path d="M2 20v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M16 4a3.5 3.5 0 0 1 0 7m2 3a5 5 0 0 1 4 5v1"/></svg>Frères et sœurs</button>
 <button id="tour" aria-haspopup="dialog" aria-expanded="false">Remonter une lignée</button>
 <div id="z"><button id="out" aria-label="Dézoomer">−</button><button id="in" aria-label="Zoomer">+</button><button id="all" style="width:auto;font-size:15px;padding:0 12px">Tout voir</button></div>
 <button id="pistesAlgerie" hidden aria-controls="lines" aria-haspopup="dialog"></button></div>
@@ -865,7 +982,7 @@ body:has(#app.en-famille) #salut{display:none!important}
 </section>
 <nav id="nav" aria-label="Forme de l'arbre"></nav>
 </div>
-<script src="arbre.js?v=317645117dc395a0"></script>
+<script src="arbre.js?v=af0dd317ba2a0c73"></script>
 <script>
 /* Page en ligne : prendre seule la dernière version publiée, sans interrompre une lecture. */
 if(/^https?:$/.test(location.protocol))(()=>{
