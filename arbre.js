@@ -67,6 +67,13 @@ if(collection.liens && document.querySelector('link[rel="manifest"]')){
   aide.onkeydown=event=>event.stopPropagation();
   choix.onchange=afficherInstallation;
   depuisAccueil.onclick=depuisInvitation.onclick=installer;
+  const dialogueInvitation=element('invitation');
+  dialogueInvitation.querySelector('form').addEventListener('submit',event=>{
+    if(event.submitter?.value!=='oui'||invitation.hidden||!choix.checked)return;
+    event.preventDefault();
+    dialogueInvitation.close('oui');
+    installer();
+  });
   afficherInstallation();
 }
 const originaux=['app','lecteurActe','candidature'].map(id=>document.getElementById(id).cloneNode(true));
@@ -90,6 +97,15 @@ const adresseDepart=slug=>new URL((chemin?'../':'./')+slug+'/',location.href).hr
 function nomAffiche(d,avecNom=true){
   const civil=(d.prenoms||'?').replace(/Saint- +/g,'Saint-')+(avecNom&&d.nom&&d.nom[0]!='('?' '+d.nom:'');
   return d.nom_kabyle?d.nom_kabyle+' ('+civil+')':civil;
+}
+// Les formes de recherche ne changent jamais l'identité affichée.
+function nomsRecherche(d,index){
+ const famille=[d.nom,index.get(d.pere)?.nom,index.get(d.mere)?.nom].filter(Boolean);
+ const noms=new Set(famille);
+ for(const a of famille)for(const b of famille){
+   if(a!==b&&!a.includes(b)&&!b.includes(a))noms.add(a+' '+b)
+ }
+ return [...noms]
 }
 const CREAM='#f3f6ea',REG=['#ff8262','#f5d76b','#86cdf5','#f2a5cb'].map(c=>({c,n:'?'})),P=[],B=new Map(DATA.personnes.map(p=>[p.id,p]));
 const PROOF={prouve:'Prouvé par un document',a_confirmer:'À confirmer',hypothese:'Hypothèse : pas encore vérifié sur acte'};
@@ -130,7 +146,7 @@ const measure=p=>{p.n=1;p.lo=leaves;const kids=[p.fa,p.mo].filter(Boolean);
   if(!kids.length){const w=p.g>1?slot[p.q]:1;p.u=leaves+w/2-.5;leaves+=w}else{p.u=kids.reduce((s,k)=>s+k.u,0)/kids.length;for(const k of kids)p.n+=k.n}p.hi=leaves};
 measure(ME);
 P.forEach(p=>{p.col=p.g<2?CREAM:REG[p.q].c;p.head=!p.ch||p.sex==1;p.la=0;
-  p.key=[p.name,p.pl,p.yr,...(p.d.variantes||[]),...(p.d.faits||[]).map(f=>f.texte)].join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()});
+  p.key=[p.name,p.pl,p.yr,...nomsRecherche(p.d,B),...(p.d.variantes||[]),...(p.d.faits||[]).map(f=>f.texte)].join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()});
 /* une très grande branche suit un dégradé continu d'un bord à l'autre, dans sa famille de couleur */
 const DEGRADE=[['#ffc09a','#ff8262','#ee4f74'],['#fdf3a6','#f5d76b','#e2962f'],['#c2e8ff','#62aef5','#8d86f5'],['#ffc6d8','#f08fcb','#bd7be8']];
 const mele=(a,b,t)=>'#'+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-t)+parseInt(b.slice(i,i+2),16)*t).toString(16).padStart(2,'0')).join('');
@@ -155,7 +171,7 @@ $('depart').onclick=()=>{
   for(const x of DATA.personnes)if(at.has(x.id)){if(x.pere==o.id||x.mere==o.id)return[at.get(x.id),'parent de '+x.prenoms];
    if((o.mariages||[]).some(m=>m.avec==x.id)||(x.mariages||[]).some(m=>m.avec==o.id))return[at.get(x.id),'conjoint(e) de '+x.prenoms]}};
  for(let go=1;go;){go=0;for(const o of [...left]){const l=link(o);if(!l)continue;at.set(o.id,l[0]);left.splice(left.indexOf(o),1);go=1;
-  const name=nomAffiche(o);KIN.push({i:l[0].i,kin:o.id,name,sub:l[1],key:norm([name,...(o.variantes||[]),o.naissance?.lieu||'',o.naissance?.date||''].join(' '))})}}
+  const name=nomAffiche(o);KIN.push({i:l[0].i,kin:o.id,name,sub:l[1],key:norm([name,...nomsRecherche(o,B),...(o.variantes||[]),o.naissance?.lieu||'',o.naissance?.date||''].join(' '))})}}
  if(left.length)console.info('Sans lien connu :',left.map(o=>o.id).join(', '))}
 const byWeight=[...P].sort((a,b)=>b.n-a.n);
 
@@ -1624,7 +1640,7 @@ function installerFamille(plan){
    const born=year(d.naissance),died=year(d.deces);
    return born&&died?born+' – '+died:born?'° '+born:died?'† '+died:''
  },
-       names=people.map(d=>nomAffiche(d)),keys=people.map((d,i)=>norm([names[i],yrs(d),...(d.variantes||[]),d.naissance?.lieu||''].join(' '))),
+       names=people.map(d=>nomAffiche(d)),keys=people.map((d,i)=>norm([names[i],yrs(d),...nomsRecherche(d,B),...(d.variantes||[]),d.naissance?.lieu||''].join(' '))),
        short=i=>[(people[i].prenoms||'?').split(' ')[0],people[i].nom].filter(Boolean).join(' ');
  const kids=people.map(()=>[]),mates=people.map(()=>[]),siblings=people.map(()=>new Set()),links=people.map(()=>new Set());
  function link(i,j){links[i].add(j);links[j].add(i)}
@@ -4905,13 +4921,19 @@ function suspendre(){clearTimeout(minuteur);minuteur=0}
 function choisirAccueil(o){
   suspendre();selection=o;champ.value=o.nom;$('precision').textContent=''
 }
+const indexAccueil=arbres.map(a=>new Map(a.personnes.map(d=>[d.id,d])));
+for(const o of vivants){
+ const noms=nomsRecherche(o.d,indexAccueil[o.famille]).map(motsAccueil);
+ const prenoms=[o.prenom,o.prenom.split(' ')[0]];
+ o.formes=new Set([o.cle,...(o.d.variantes||[]).map(motsAccueil)]);
+ for(const p of prenoms)for(const n of noms){
+   o.formes.add(p+' '+n);o.formes.add(n+' '+p)
+ }
+ o.courts=new Set([...prenoms,...noms])
+}
 function candidatsPour(q,complet){
  if(!q)return [];
- return vivants.filter(o=>{
-   const noms=[o.cle,(o.patronyme+' '+o.prenom).trim(),(o.prenom+' '+o.patronyme).trim()];
-   if(!complet)noms.push(o.prenom,o.patronyme);
-   return noms.includes(q)
- })
+ return vivants.filter(o=>o.formes.has(q)||(!complet&&o.courts.has(q)))
 }
 function decouvrir(o){
  if(ouverture||!o||!$('accueil').open)return;
@@ -4962,13 +4984,13 @@ $('entree').onsubmit=e=>{
   e.preventDefault();if(composition||ouverture)return;
   const q=motsAccueil(champ.value),liste=candidatsPour(q,false);
   if(selection||liste.length===1)return decouvrir(selection||liste[0]);
-  if(liste.length>1&&liste.every(o=>o.cle===liste[0].cle)){
+  if(liste.length>1){
     const zone=$('precision');
     zone.textContent='Choisissez votre fiche ';
     for(const o of liste){
       const b=document.createElement('button');
       b.type='button';
-      b.textContent=o.nom+' · '+(o.parents||arbres[o.famille].titre);
+      b.textContent=o.nom+(liste.some(x=>x!==o&&x.cle===o.cle)?' · '+(o.parents||arbres[o.famille].titre):'');
       b.onclick=()=>decouvrir(o);
       zone.append(b)
     }
