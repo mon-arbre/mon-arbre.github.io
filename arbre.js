@@ -1767,7 +1767,7 @@ function installerFamille(plan){
    if(id>=0)focusSet.add(id);
    if(id===root)for(const j of links[root])focusSet.add(j);
  }
- let w,h,ratio,cx=0,cy=-DY*.95,k=1,minimum=.05,selId=-1,hot=-1,focusSet=new Set(),pending=0,animation=0,opening=true;
+ let w,h,ratio,cx=0,cy=-DY*.95,k=1,minimum=.05,selId=-1,hot=-1,focusSet=new Set(),pending=0,animation=0,opening=home;
  // La vue d’ensemble répartit les générations sur la hauteur utile.
  let fit=.05,fitY=.05;
  function vertical(z=k){
@@ -1838,7 +1838,7 @@ function installerFamille(plan){
    fit=Math.min(Math.max(60,w-36)/wide,fitY);
    if(fit<.25)fitY=Math.max(fit,Math.min(.205,fitY));
    minimum=fit*.52;
-   if(opening){full(false);opening=false}
+   if(opening){opening(false);opening=null}
    else {if(k<=oldFit+1e-7){interrompre();k=fit*Math.min(1,k/oldFit)}bounds()}
    invalidate()
  }
@@ -2144,7 +2144,7 @@ function installerFamille(plan){
    $('f-personnel').setAttribute('aria-pressed',String(!whole));
    $('f-complet').setAttribute('aria-pressed',String(whole));
    search.setAttribute('aria-label',whole?'Chercher dans l’arbre complet':'Chercher dans ma famille');
-   layout();opening=true;size();
+   layout();opening=full;size();
    if(!animate||still||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
    const to=[cx,cy,k,vertical()],start=performance.now();
    // Conserver les mêmes coordonnées généalogiques pendant le mouvement de caméra.
@@ -2242,7 +2242,10 @@ function installerFamille(plan){
  function ecouterFamille(type,action,capture=false){ecouter(document,type,action,{capture})}
  observer(size).observe(box);
  arret.signal.addEventListener('abort',()=>{interrompre();cancelAnimationFrame(pending)},{once:true});
- return {ouvrir(){size();box.focus({preventScroll:true})},quitter(){dismiss();closeDetails();cancelAnimationFrame(animation);pointers.clear()}}
+ return {ouvrir(){
+   saved.length=0;$('f-retour').hidden=true;
+   opening=home;size();box.focus({preventScroll:true})
+ },quitter(){dismiss();closeDetails();cancelAnimationFrame(animation);pointers.clear()}}
 }
 
 
