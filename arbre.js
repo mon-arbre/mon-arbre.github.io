@@ -3344,12 +3344,19 @@ function envol(fond){
  renduRond=requestAnimationFrame(animer)
 }
 
-const cleEssai='branche-famille-v2',champ=$('qui');
+const champ=$('qui');
 // Seule une sélection volontaire à l'accueil déclenche un partage pour cette visite.
 const serviceVisites='https://mon-arbre-compteur.gallantjoust256.chatgpt.site/visite';
 // Un ancien accueil en cache doit rester utilisable, sans activer le partage.
 const accueilCompatible=!!$('libelleMemo')&&!!$('accordVisite')&&!!$('etatVisite')&&!!$('effacerVisite')&&!$('sansPartage');
 const partagePossible=accueilCompatible&&location.origin==='https://mon-arbre.github.io'&&!!collection.liens&&!!crypto.randomUUID;
+const cleEssai=partagePossible?'mon-arbre-choix-v3':'branche-famille-v2';
+function retenirProfil(profil){
+  try{
+    if(partagePossible)localStorage.removeItem('branche-famille-v2');
+    localStorage.setItem(cleEssai,profil?profil.repere:'off')
+  }catch{}
+}
 let visite=null,retirerId=null,actifDepuis=0,dernierGeste=0,tempsActif=0,dernierEnvoi=-1;
 function transmettreVisite(payload){
   return fetch(serviceVisites,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',
@@ -3408,6 +3415,8 @@ function commencerVisite(){
 if($('effacerVisite'))$('effacerVisite').onclick=async()=>{
   if(!retirerId)return;
   visite=null;
+  $('memo').checked=false;
+  retenirProfil(null);
   $('depart').textContent='Changer de personne';
   $('effacerVisite').disabled=true;
   const ok=await transmettreVisite({id:retirerId,erase:true});
@@ -3418,10 +3427,9 @@ if($('effacerVisite'))$('effacerVisite').onclick=async()=>{
 };
 function actualiserEntree(){
   if(!partagePossible)return;
-  const actif=$('memo').checked;
-  $('libelleMemo').textContent='Retenir mon choix et partager au clic';
+  $('libelleMemo').textContent='Retenir mon choix et partager ma visite';
   $('accordVisite').hidden=false;
-  $('accordVisite').textContent=actif?'Au clic sur « Découvrir mon arbre », Thomas verra votre prénom, votre temps actif et les contenus consultés pendant 30 jours. L’ouverture automatique reste privée.':'Cette visite restera privée et votre choix ne sera pas mémorisé.';
+  $('accordVisite').textContent='Case cochée, cet appareil retient votre nom et Thomas voit pendant 30 jours votre prénom, votre temps actif et les contenus consultés, même en ouverture automatique.';
 }
 const motsAccueil=s=>norm(s).replace(/[^a-z0-9]+/g,' ').trim();
 const vivants=arbres.flatMap((arbre,famille)=>arbre.personnes.filter(d=>
@@ -3432,7 +3440,7 @@ const vivants=arbres.flatMap((arbre,famille)=>arbre.personnes.filter(d=>
   const parents=[d.pere,d.mere].map(id=>arbres[famille].personnes.find(x=>x.id===id)).filter(Boolean).map(p=>nomAffiche(p)).join(' et ');
   return {d,famille,nom,prenom,patronyme,cle:motsAccueil(nom),repere:JSON.stringify([nom,parents])}
 }));
-let selection=null,minuteur=0,composition=false,ouverture=false;
+let selection=null,minuteur=0,composition=false,ouverture=false,partageRetenu=null;
 function suspendre(){clearTimeout(minuteur);minuteur=0}
 function choisirAccueil(o){
   suspendre();selection=o;champ.value=o.nom;$('precision').textContent=''
@@ -3445,15 +3453,17 @@ function candidatsPour(q,complet){
    return noms.includes(q)
  })
 }
-function decouvrir(o,partage=false){
+function decouvrir(o){
  if(ouverture||!o||!$('accueil').open)return;
  suspendre();ouverture=true;
- try{localStorage.setItem(cleEssai,$('memo').checked?o.repere:'off')}catch{}
+ const actif=$('memo').checked&&(!partageRetenu||partageRetenu===o.repere);
+ retenirProfil(actif?o:null);
  champ.blur();$('entree').inert=true;$('libre').disabled=true;
- allerAuCentre(o,partage)
+ allerAuCentre(o,partagePossible&&actif)
 }
 function chercherAccueil(){
  suspendre();if(ouverture)return;
+ if(partageRetenu){$('memo').checked=false;partageRetenu=null}
  selection=null;$('precision').textContent='';
  if(composition||!champ.value||!$('accueil').open)return;
  const saisie=champ.value,q=motsAccueil(saisie),liste=candidatsPour(q,true);
@@ -3476,12 +3486,17 @@ function ouvrirAccueil(changer=false){
   $('salut').hidden=true;
   if($('etatVisite'))$('etatVisite').textContent='';
   if($('sansPartage'))$('sansPartage').hidden=true;
-  champ.value='';chercherAccueil();$('memo').checked=true;
+  champ.value='';chercherAccueil();$('memo').checked=!partagePossible;
   try{
     const pref=localStorage.getItem(cleEssai);
-    $('memo').checked=pref!=='off';
+    if(!partagePossible)$('memo').checked=pref!=='off';
     const correspondances=vivants.filter(o=>o.repere===pref);
-    if(!changer&&correspondances.length===1)choisirAccueil(correspondances[0])
+    if(!changer&&correspondances.length===1){
+      choisirAccueil(correspondances[0]);
+      if(partagePossible){
+        partageRetenu=pref;$('memo').checked=true
+      }
+    }
   }catch{}
   actualiserEntree();ouverture=false;$('entree').inert=false;$('libre').disabled=false;
   $('accueil').showModal();ramureAccueil(selection);
@@ -3491,11 +3506,15 @@ $('accueil').oncancel=e=>{if(ouverture||$('accueil').classList.contains('sortie'
 $('entree').onsubmit=e=>{
   e.preventDefault();if(composition||ouverture)return;
   const q=motsAccueil(champ.value),liste=candidatsPour(q,false);
-  if(selection||liste.length===1)return decouvrir(selection||liste[0],partagePossible&&$('memo').checked&&e.submitter===$('entrer'));
+  if(selection||liste.length===1)return decouvrir(selection||liste[0]);
   $('precision').textContent=!q?'Saisissez votre prénom et votre nom.':liste.length?'Précisez votre prénom et votre nom.':'Vérifiez l’orthographe ou essayez votre prénom seul.';
   champ.focus()
 };
-$('memo').onchange=()=>{actualiserEntree();suspendre();try{if(!$('memo').checked)localStorage.setItem(cleEssai,'off');else localStorage.removeItem(cleEssai)}catch{}};
+$('memo').onchange=()=>{
+  partageRetenu=null;suspendre();
+  if(!$('memo').checked)retenirProfil(null);
+  if(!selection&&champ.value){champ.focus();chercherAccueil()}
+};
 $('libre').onclick=()=>{suspendre();partirDe(initial,true)};
 const ro=observer(size);ro.observe($('app'));size();label();requestAnimationFrame(t=>{last=t;frame(t)});
 commencerVisite();
