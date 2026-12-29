@@ -24,8 +24,30 @@ button:hover{background:#ffffff14}
 small{font-size:13px;color:var(--soft)}
 #hits small{display:block}
 nav{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);transform:translateX(-50%);display:flex;background:var(--deep);border-radius:14px;padding:5px;max-width:calc(100% - 24px);overflow-x:auto;scrollbar-width:none}
+#nav{overflow:visible;z-index:3}
+#nav details{position:relative}
+#nav summary{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;list-style:none;padding:0 12px;border-radius:10px;font-weight:500;cursor:pointer;white-space:nowrap}
+#nav summary::-webkit-details-marker{display:none}
+#nav summary:after{content:"";width:6px;height:6px;border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:translateY(2px) rotate(-45deg)}
+#nav details[open] summary:after{transform:translateY(-2px) rotate(135deg)}
+#nav details div{position:absolute;bottom:calc(100% + 12px);right:0;display:grid;min-width:178px;padding:5px;background:#092019;border:1px solid #41675c;border-radius:13px;box-shadow:0 6px 26px #04161066;max-height:60dvh;overflow:auto}
+#nav details div button{text-align:left;padding:0 16px}
+#nav summary:hover:not(.actif){background:#ffffff14}
+#card .epoque{border-left:2px solid #658673;padding:0 0 0 13px;margin:17px 0 14px}
+#card .epoque h3{margin:0 0 6px;font-size:14px;color:#31584a}
+#card .epoque time{font:400 20px/1.2 var(--serif);margin-right:7px}
+#card .epoque p{margin:0 0 5px}
+#card .epoque a{color:#31584a;font-size:13px;text-underline-offset:3px}
+#card .epoque small{margin:0 0 5px}
+#card .lexique{font-size:14px}
+#card .lexique dt{font-weight:600}
+#card .lexique dd{margin:0 0 7px}
+#card .lexique dl{margin:0}
+#card .actes-directs{margin:10px 0}
+#card .actes-directs button{height:auto;text-align:left;background:#e4ede3;line-height:1.4;padding:9px 12px}
+#card .actes-directs summary{font-weight:500}
 nav button{flex:none;font-weight:500;white-space:nowrap}
-nav button[aria-pressed=true]{background:var(--ink);color:var(--deep)}
+#nav summary.actif,nav button[aria-pressed=true]{background:var(--ink);color:var(--deep)}
 #tools{position:absolute;right:max(20px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 86px);display:grid;justify-items:end;gap:8px}
 #tools>div{display:flex;background:var(--deep);border-radius:10px}
 #z button{width:44px;padding:0;font-size:20px}
@@ -102,19 +124,20 @@ nav button[aria-pressed=true]{background:var(--ink);color:var(--deep)}
 #find{left:16px;right:16px;width:auto;top:calc(env(safe-area-inset-top,0px) + 14px)}
 #m{display:none}
 nav{left:12px;right:12px;transform:none;display:grid;grid-template-columns:repeat(3,1fr);bottom:var(--bottom);padding:4px}
-nav button{padding:0 1px;font-size:clamp(11px,3.55vw,15px)}
-#tools{left:12px;right:12px;bottom:calc(var(--bottom) + 105px);display:flex;justify-content:space-between;gap:4px}
+nav button,#nav summary{padding:0 1px;font-size:clamp(11px,3.55vw,15px)}
+#nav{grid-template-columns:1fr 1fr 1.14fr}
+#tools{left:12px;right:12px;bottom:calc(var(--bottom) + 61px);display:flex;justify-content:space-between;gap:4px}
 #tour,#z #all{font-size:clamp(12px,3.6vw,15px)!important;padding:0 7px!important}
 #z button{width:clamp(36px,11vw,44px)}
 #app.reading:not(.playing) #tools{top:calc(env(safe-area-inset-top,0px) + 65px);bottom:auto}
-#card,.playing #card{left:12px;right:12px;width:auto;max-height:41%;bottom:calc(var(--bottom) + 105px)}
+#card,.playing #card{left:12px;right:12px;width:auto;max-height:48%;bottom:calc(var(--bottom) + 61px)}
 .playing #card{bottom:calc(var(--bottom) + 131px)}
 #card header{padding:12px 50px 10px 16px}
 #card h2{font-size:22px;margin:2px 0;max-height:2.3em;overflow:auto}
 #card .body{padding:14px 16px}
 #card .lead{font-size:17px}
 #card .status{margin-top:4px}
-#lines{left:12px;right:12px;width:auto;bottom:calc(var(--bottom) + 105px);max-height:calc(100% - var(--bottom) - 182px)}
+#lines{left:12px;right:12px;width:auto;bottom:calc(var(--bottom) + 61px);max-height:calc(100% - var(--bottom) - 182px)}
 #journey button{font-size:14px;padding:0 6px}
 #caption{font-size:18px}
 }
@@ -649,7 +672,7 @@ nav button{padding:0 6px;font-size:12px}
 <div id="precision" role="status"></div>
 <label class="memo"><input type="checkbox" id="memo" autocomplete="off" aria-describedby="accordVisite"><span id="libelleMemo">Retenir mon choix sur cet appareil</span></label>
 <div id="accordVisite" hidden></div>
-<button id="entrer" aria-describedby="accordVisite">Découvrir mon arbre <span aria-hidden="true">→</span></button>
+<button id="entrer" aria-describedby="accordVisite">Voir mon arbre <span aria-hidden="true">→</span></button>
 <button id="effacerVisite" type="button" hidden>Effacer les statistiques de ma dernière visite</button>
 <div id="etatVisite" role="status"></div>
 </form>
@@ -847,7 +870,7 @@ nav button{padding:0 6px;font-size:12px}
 <div id="z"><button id="out" aria-label="Dézoomer">−</button><button id="in" aria-label="Zoomer">+</button><button id="all" style="width:auto;font-size:15px;padding:0 12px">Tout voir</button></div>
 <button id="pistesAlgerie" hidden aria-controls="lines" aria-haspopup="dialog"></button></div>
 <section id="lines" role="dialog" aria-labelledby="lines-title" hidden>
-  <h2 id="lines-title">Quel nom remonter ?</h2><button id="lx" aria-label="Fermer">×</button>
+  <h2 id="lines-title">Quelle lignée suivre ?</h2><button id="lx" aria-label="Fermer">×</button>
   <div id="choixLignee" role="group" aria-label="Choisir la destination" hidden>
     <button id="parNom" aria-pressed="true">Par nom</button>
     <button id="parPersonne" aria-pressed="false">Par personne</button>
@@ -862,7 +885,7 @@ nav button{padding:0 6px;font-size:12px}
 </section>
 <nav id="nav" aria-label="Forme de l'arbre"></nav>
 </div>
-<script src="../arbre.js?v=f20887ce74e664bf"></script>
+<script src="../arbre.js?v=cf234dab975ec196"></script>
 <script>
 /* Page en ligne : prendre seule la dernière version publiée, sans interrompre une lecture. */
 if(/^https?:$/.test(location.protocol))(()=>{
