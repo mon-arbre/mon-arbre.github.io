@@ -40,6 +40,22 @@ nav button[aria-pressed=true]{background:var(--ink);color:var(--deep)}
 #cadrerAlgerie{flex:none;min-height:42px;margin-bottom:8px;color:#ffda93;border:1px solid var(--line);border-radius:10px}
 #ll button{display:block;width:100%;text-align:left;padding:6px 12px;line-height:1.25}
 #ll small{display:block}
+#choixLignee{display:flex;flex:none;gap:3px;padding:3px;margin-bottom:8px;background:var(--bg);border-radius:11px}
+#choixLignee button{flex:1;padding:0 4px;min-height:38px;font-size:15px}
+#choixLignee [aria-pressed=true]{color:var(--deep);background:var(--ink);font-weight:600}
+#lines h2,#ll button,#etapesLignee{overflow-wrap:anywhere}
+#detailLignee{display:flex;min-height:0;flex-direction:column;gap:6px}
+#detailLignee>div{display:flex;align-items:center;justify-content:space-between}
+#detailLignee>div button{font-size:14px;padding:0 6px;color:var(--soft)}
+#autreChemin{border:1px solid var(--line)}
+#etapesLignee{list-style:none;padding:0 8px;margin:0;overflow:auto;overscroll-behavior:contain}
+#etapesLignee li{position:relative;padding:4px 0 10px 24px;line-height:1.3}
+#etapesLignee li:not(:last-child)::after{content:"";position:absolute;left:5px;width:2px;top:17px;bottom:-12px;background:var(--line)}
+#etapesLignee li::before{content:"";position:absolute;left:1px;top:10px;width:10px;height:10px;border-radius:50%;background:var(--branche,var(--ink))}
+#etapesLignee li:last-child{color:#ffdfa8}
+#etapesLignee small{display:block;margin-top:2px}
+#suivreChemin{flex:none;background:#ff8262;color:#2a0d05;font-weight:600}
+@media(max-height:400px){#lines:has(#choixLignee:not([hidden])),#lines:has(#detailLignee:not([hidden])){top:8px;bottom:8px;left:auto;right:8px;max-width:calc(100% - 16px);z-index:6}}
 :root{--bottom:calc(env(safe-area-inset-bottom,0px) + 12px);--serif:"Young Serif",Georgia,serif}
 #hits{max-height:45dvh;overflow:auto}
 #find{z-index:4}
@@ -589,7 +605,20 @@ nav button{padding:0 6px;font-size:12px}
 <button id="tour" aria-haspopup="dialog" aria-expanded="false">Remonter une lignée</button>
 <div id="z"><button id="out" aria-label="Dézoomer">−</button><button id="in" aria-label="Zoomer">+</button><button id="all" style="width:auto;font-size:15px;padding:0 12px">Tout voir</button></div>
 <button id="pistesAlgerie" hidden aria-controls="lines" aria-haspopup="dialog"></button></div>
-<section id="lines" role="dialog" aria-labelledby="lines-title" hidden><h2 id="lines-title">Quel nom remonter ?</h2><button id="lx" aria-label="Fermer">×</button><input id="lq" type="search" autocomplete="off" placeholder="Filtrer les noms" aria-label="Filtrer les noms de famille"><div id="ll"></div></section>
+<section id="lines" role="dialog" aria-labelledby="lines-title" hidden>
+  <h2 id="lines-title">Quel nom remonter ?</h2><button id="lx" aria-label="Fermer">×</button>
+  <div id="choixLignee" role="group" aria-label="Choisir la destination" hidden>
+    <button id="parNom" aria-pressed="true">Par nom</button>
+    <button id="parPersonne" aria-pressed="false">Par personne</button>
+  </div>
+  <input id="lq" type="search" autocomplete="off" placeholder="Filtrer les noms" aria-label="Filtrer les noms de famille">
+  <div id="ll"></div>
+  <div id="detailLignee" hidden>
+    <div><button id="retourAncetres">← Ancêtres</button><button id="autreChemin" hidden></button></div>
+    <ol id="etapesLignee" tabindex="0" aria-label="Chemin de filiation"></ol>
+    <button id="suivreChemin">Suivre ce chemin</button>
+  </div>
+</section>
 <nav id="nav" aria-label="Forme de l'arbre"></nav>
 </div>
 <script src="../arbre.js"></script>
