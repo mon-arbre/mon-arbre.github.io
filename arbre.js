@@ -1548,7 +1548,7 @@ function installerFamille(plan){
  const people=DATA.personnes.map(d=>d.prenoms?d:{...d,prenoms:'Prénom inconnu'}),index=new Map(people.map((p,i)=>[p.id,i])),root=index.get(choisi?.id??ME.id),{parents,couples,extra,notes}=plan,
        canvas=$('f-traits'),ctx=canvas.getContext('2d'),box=$('f-zone'),cards=$('f-cases'),mini=$('f-plan'),card=$('card'),
        search=$('f-nom'),list=$('f-resultats'),mobile=()=>innerWidth<761;
- const DX=330,DY=260,points=plan.pos.map(([x,y])=>[(x-plan.pos[root][0])*DX,(y-plan.pos[root][1])*DY]),xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
+ const DX=330,DY=400,points=plan.pos.map(([x,y])=>[(x-plan.pos[root][0])*DX,(y-plan.pos[root][1])*DY]),xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
  let minX=Math.min(...xs)-160,maxX=Math.max(...xs)+160,minY=Math.min(...ys)-100,maxY=Math.max(...ys)+100,
        wide=maxX-minX,tall=maxY-minY;
  const yrs=d=>{
@@ -1688,13 +1688,16 @@ function installerFamille(plan){
  // Conserver les couples et l'ordre des foyers à l'intérieur de chaque rang.
  const colonnes=[];
  function separerBranches(){
-   // Oriente le côté qui a le plus de descendants collatéraux vers l'extérieur.
+   // Deux fratries mariées : garder la plus courte au contact du couple
+   // central et réserver la marge aux foyers plus nombreux.
    const couplesBase=parents[root].slice().sort((i,j)=>xs[i]-xs[j]);
    for(const [n,p] of couplesBase.entries()){
      const [a,b]=parents[p].slice().sort((i,j)=>xs[i]-xs[j]);
      if(b===undefined||couplesBase.length!==2)continue;
      const poids=i=>[...siblings[i]].filter(j=>shown.has(j)).length+kids[i].filter(j=>parents[j].length===1).length;
-     if(n===0?poids(a)<poids(b):poids(a)>poids(b))[xs[a],xs[b]]=[xs[b],xs[a]]
+     const x=poids(a),y=poids(b);
+     const inverser=x&&y?x>y:x<y;
+     if(x!==y&&(n===0?inverser:!inverser))[xs[a],xs[b]]=[xs[b],xs[a]]
    }
    const base=parents[root].flatMap(i=>parents[i]).sort((a,b)=>xs[a]-xs[b]);
    const couleurs=[...new Set(base.map(i=>tones[i]))].filter(c=>REG.some(r=>r.c===c));
@@ -1850,12 +1853,22 @@ function installerFamille(plan){
      const cote=proche?.side??(xs[i]<0?-1:1);
      const coteInterne=proche?.groupe[cote<0?1:0];
      const interne=bloc.some(j=>siblings[coteInterne]?.has(j));
-     desc.push({enfant:maison(bloc,xs[i]+(interne?-cote*1e7:0)),cote})
+     desc.push({enfant:maison(bloc,xs[i]+(interne?cote*1e7:0)),cote})
+   }
+   // Les conjoints sans ascendance dans la branche se placent aux bords.
+   function orienter(groupe,sens){
+     if(groupe.length!==2)return;
+     const poids=i=>parents[i].filter(j=>shown.has(j)).length;
+     groupe.sort((a,b)=>sens*(poids(b)-poids(a)))
    }
    function placer(f,axe){
      f.groupe.forEach((i,j)=>xs[i]=(axe+j-(f.groupe.length-1)/2)*DX);
      let x=axe-f.suites.reduce((s,g)=>s+g.largeur,0)/2;
-     for(const g of f.suites){placer(g,x+g.largeur/2);x+=g.largeur}
+     for(const g of f.suites){
+       const milieu=x+g.largeur/2;
+       orienter(g.groupe,Math.sign(milieu-axe));
+       placer(g,milieu);x+=g.largeur
+     }
    }
    placer(centre,0);
    const shift=xs[root];
@@ -1866,15 +1879,34 @@ function installerFamille(plan){
      let x=debut;
      for(const f of bras){
        if(ys[f.groupe[0]]===niveauGrands)continue;
-       placer(f,signe*(x+f.largeur/2));x+=f.largeur
+       orienter(f.groupe,signe);placer(f,signe*(x+f.largeur/2));x+=f.largeur
      }
      const couple=maisons.find(f=>f.side===signe);
      const axe=Math.max(3.2,x/2+signe*shift/DX);
-     if(couple)couple.groupe.forEach((i,j)=>xs[i]=(signe*axe+(j-(couple.groupe.length-1)/2)*2.25)*DX);
+     if(couple)couple.groupe.forEach((i,j)=>xs[i]=(signe*axe+(j-(couple.groupe.length-1)/2)*1.25)*DX);
      x=Math.max(x+1,axe+2.7);
      for(const f of bras.filter(f=>ys[f.groupe[0]]===niveauGrands).sort((a,b)=>signe*(a.ordre-b.ordre))){
-       placer(f,signe*(x+f.largeur/2));x+=f.largeur
+       orienter(f.groupe,signe);placer(f,signe*(x+f.largeur/2));x+=f.largeur
      }
+   }
+   // Rapprocher les fratries mariées sans repousser les descendants.
+   // Chaque union reste dans l'intervalle de ses propres enfants.
+   const proches=[...pris].filter(i=>ys[i]===niveauGrands).sort((a,b)=>xs[a]-xs[b]);
+   function rapprocher(i,sens,ecart){
+     const m=mates[i].filter(j=>shown.has(j));
+     if(m.length!==1||mates[m[0]].length!==1||sens*(xs[i]-xs[m[0]])<=0)return;
+     const enfants=kids[i].filter(j=>pris.has(j)&&parents[j].includes(m[0]));
+     if(!enfants.length)return;
+     const centre=(xs[i]+xs[m[0]])/2;
+     const marge=Math.max(0,...enfants.map(j=>sens*(xs[j]-centre)));
+     const delta=sens*Math.min(marge,Math.max(0,ecart-2*DX)*.42);
+     xs[i]+=delta;xs[m[0]]+=delta
+   }
+   for(let j=1;j<proches.length;j++){
+     const a=proches[j-1],b=proches[j];
+     if(!siblings[a].has(b))continue;
+     const ecart=xs[b]-xs[a];
+     rapprocher(a,1,ecart);rapprocher(b,-1,ecart)
    }
    // Les enfants du couple central encadrent la personne de référence.
    const ancre=xs[root];
@@ -1885,6 +1917,50 @@ function installerFamille(plan){
      const d=origine.get(i)<0?-1:1;
      xs[i]=d*(Math.max(0,...row.map(j=>d*xs[j]))+DX*1.35);pris.add(i)
    }
+   // Remonter depuis les enfants. Un couple reste indivisible. Les
+   // collatéraux sans descendance suivent leur fratrie sur le même rang.
+   function ciblesEnfants(groupe){
+     const enfants=[...new Set(groupe.flatMap(i=>kids[i]))].filter(i=>shown.has(i)&&ys[i]>ys[groupe[0]]);
+     const centraux=enfants.filter(i=>grands.has(i));
+     // Une fratrie déployée sur les deux côtés ne doit pas déporter
+     // les parents du couple central au-delà de la branche voisine.
+     return centraux.length&&enfants.some(i=>[...grands].some(j=>
+       !centraux.includes(j)&&!mates[i].includes(j)&&(xs[j]-xs[i])*(xs[j]-xs[centraux[0]])<0))
+       ?centraux:enfants
+   }
+   function rangerFoyers(groupes){
+     const cibles=new Map(),familles=new Map();
+     for(const g of groupes){
+       const enfants=ciblesEnfants(g);
+       if(!enfants.length)continue;
+       const xx=enfants.map(i=>xs[i]),x=(Math.min(...xx)+Math.max(...xx))/2;
+       cibles.set(g,x);
+       for(const i of g)for(const p of parents[i]){
+         if(!familles.has(p))familles.set(p,[]);
+         familles.get(p).push(x)
+       }
+     }
+     for(const g of groupes)if(!cibles.has(g)){
+       const xx=g.flatMap(i=>parents[i].flatMap(p=>familles.get(p)||[]));
+       cibles.set(g,xx.length?(Math.min(...xx)+Math.max(...xx))/2:xs[g[0]])
+     }
+     groupes.sort((a,b)=>cibles.get(a)-cibles.get(b));
+     // Choisir simultanément le sens de tous les couples du rang.
+     let choix=[{score:0,fin:null}];
+     for(const g of groupes){
+       const variantes=g.length>1?[g,[...g].reverse()]:[g];
+       choix=variantes.map(v=>{
+         let meilleur;
+         for(const prev of choix){
+           const score=prev.score+(prev.fin!=null&&siblings[prev.fin].has(v[0])?1:0);
+           if(!meilleur||score>meilleur.score)meilleur={prev,score,fin:v.at(-1),v}
+         }
+         return meilleur
+       })
+     }
+     let best=choix.sort((a,b)=>b.score-a.score)[0];
+     for(let j=groupes.length-1;j>=0;j--){groupes[j]=best.v;best=best.prev}
+   }
    // Les branches anciennes s'ouvrent progressivement depuis leur descendance.
    for(const y of [...new Set([...shown].map(i=>ys[i]))].filter(y=>y<niveauGrands).sort((a,b)=>b-a)){
      const row=[...shown].filter(i=>ys[i]===y).sort((a,b)=>xs[a]-xs[b]);
@@ -1893,17 +1969,18 @@ function installerFamille(plan){
        const g=groupes.at(-1);
        if(g&&g.some(j=>mates[i].includes(j)))g.push(i);else groupes.push([i])
      }
+     rangerFoyers(groupes);
      let fin=0;
      const lots=[];
      for(const groupe of groupes){
-       const enfants=[...new Set(groupe.flatMap(i=>kids[i]))].filter(j=>shown.has(j)&&ys[j]>y);
+       const enfants=ciblesEnfants(groupe);
        let cible=enfants.length?(Math.min(...enfants.map(j=>xs[j]))+Math.max(...enfants.map(j=>xs[j])))/2:origine.get(groupe[0])*.42;
        const q=colonnes.findIndex(b=>b.c===tones[groupe[0]]);
        if(q!==-1){
          const avance=Math.min(1,Math.max(0,(-y/DY-3)/5));
          cible+=(colonnes[q].x-cible)*avance
        }
-       const gap=lots.length&&tones[lots.at(-1).last]!==tones[groupe[0]]?4.5:.36;
+       const gap=lots.length&&tones[lots.at(-1).last]!==tones[groupe[0]]?(y===niveauGrands-DY?1:4.5):.36;
        fin+=gap;
        const offset=fin+(groupe.length-1)/2;
        const lot={sum:cible/DX-offset,n:1,last:groupe.at(-1),items:[[groupe,fin]]};
@@ -1963,7 +2040,68 @@ function installerFamille(plan){
    }
    dernierChoix=null
  }
- // La filiation sélectionnée remplace temporairement les lignes qui la croiseraient.
+ // Quand deux fratries ont des descendants des deux côtés d'une union,
+ // un rappel du couple évite de couper une autre branche. Il ne crée ni
+ // personne ni relation. Conserver le statut de chaque filiation.
+ let rappels=[];
+ function preparerRappels(){
+   rappels=[];
+   const parRang=new Map();
+   for(const s of segments){
+     if(s.visible||(!s.foyer&&s.style!==2))continue;
+     const i=s.ids[0],y=ys[i];
+     if(!parRang.has(y))parRang.set(y,[]);
+     parRang.get(y).push(s)
+   }
+   for(const [y,row] of parRang){
+     const obstacles=[];
+     for(const s of etablies){
+       if(s.y2<y-155||s.y1>y-60)continue;
+       for(let j=1;j<s.path.length;j++){
+         const [x,a]=s.path[j-1],[u,b]=s.path[j];
+         if(Math.min(a,b)<=y-60&&Math.max(a,b)>=y-155)obstacles.push([Math.min(x,u),Math.max(x,u)])
+       }
+     }
+     let dernier;
+     for(const s of row.sort((a,b)=>xs[a.ids[0]]-xs[b.ids[0]])){
+       const x=xs[s.ids[0]];
+       if(dernier&&s.foyer&&dernier.s.foyer===s.foyer&&dernier.s.style===s.style&&
+          !obstacles.some(([a,b])=>a<=x&&b>=dernier.fin)){
+         dernier.fin=x;dernier.enfants.push(x);continue
+       }
+       const titre=s.foyer?s.foyer.map(short).join(' · '):'Fratrie de '+short(s.ids[1]);
+       dernier={s,y,debut:x,fin:x,enfants:[x],titre};
+       rappels.push(dernier)
+     }
+   }
+ }
+ function dessinerRappels(g){
+   g.save();
+   if(k<.25)g.scale(1,vertical()/k);
+   g.textAlign='center';g.textBaseline='middle';
+   for(const {s,y,debut,fin,enfants,titre} of rappels){
+     const large=fin>debut;
+     const x=large?Math.max(debut,Math.min(fin,(Math.max(debut,cx-w/2/k)+Math.min(fin,cx+w/2/k))/2)):debut;
+     if(y<cy-h/2/vertical()||y>cy+h/2/vertical()+155||fin<cx-w/2/k-150||debut>cx+w/2/k+150)continue;
+     const couleur=s.color===CREAM?'#f8f6df':s.color;
+     g.lineWidth=(k<.14?.7:1.35)/k;g.strokeStyle=couleur;g.globalAlpha=k<.14?.5:.95;
+     g.setLineDash(s.style===1?[5/k,5/k]:s.style===2?[1/k,4/k]:[]);
+     g.beginPath();g.moveTo(debut,y-90);g.lineTo(fin,y-90);
+     for(const u of enfants){g.moveTo(u,y-90);g.lineTo(u,y-58)}
+     if(k<.235){g.stroke();continue}
+     g.moveTo(x,y-90);g.lineTo(x,y-94);g.stroke();
+     g.font='600 '+Math.max(14,Math.min(38,13/k))+'px Figtree,system-ui';
+     const largeur=Math.min(large?Math.min(fin-debut+280,740):300,g.measureText(titre).width+30);
+     g.fillStyle='#153a32';g.beginPath();g.roundRect(x-largeur/2,y-154,largeur,60,12);g.fill();
+     g.fillStyle=couleur;
+     if(!large&&s.foyer?.length===2&&g.measureText(titre).width>largeur-14){
+       g.font='600 25px Figtree,system-ui';
+       s.foyer.forEach((i,j)=>g.fillText(short(i),x,y-137+26*j,largeur-14))
+     }else g.fillText(titre,x,y-124,largeur-14)
+   }
+   g.restore()
+ }
+ // La sélection donne la priorité au lien demandé.
  function choisirTraces(){
    const choix=selId+'/'+hot;
    if(choix===dernierChoix)return;
@@ -1977,7 +2115,8 @@ function installerFamille(plan){
      if(![...s.conflits].some(t=>retenues.has(t)))retenues.add(s)
    }
    etablies=segments.filter(s=>retenues.has(s));
-   for(const s of segments)s.visible=retenues.has(s)
+   for(const s of segments)s.visible=retenues.has(s);
+   preparerRappels()
  }
  function layout(){
  segments.length=0;lanes.clear();sets.clear();traces.clear();
@@ -2288,6 +2427,7 @@ function installerFamille(plan){
      }
      g.restore()
    }
+   dessinerRappels(g);
    if(selId>=0 )lumiere(g);
    else if(hot>=0 )for(const s of paths)wire(g,s,true);
    g.restore();
