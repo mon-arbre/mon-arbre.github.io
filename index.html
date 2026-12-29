@@ -133,16 +133,7 @@ nav button{padding:0 6px;font-size:12px}
 #depart{color:#ffe1a6;border:1px solid #ffda9366;margin-left:4px}
 .geo #depart{display:none}
 @media(max-width:390px),(max-height:540px){#modes:not(.geo #modes) button{padding:0 6px;font-size:12px}}
-#choixDepart{width:min(450px,94vw);max-height:90dvh;background:var(--deep);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:20px}
-#choixDepart::backdrop{background:#031711aa}
-#choixDepart h2{font:22px var(--serif);margin:6px 0 14px}
-#choixDepart p,#choixDepart small{color:var(--soft);line-height:1.4}
-#fermerDepart{float:right}
-#nomDepart,#retourDepart,#resultatsDepart button{width:100%;text-align:left;padding:10px;border:1px solid var(--line);border-radius:9px;margin:3px 0}
-#nomDepart{background:var(--bg);color:var(--ink);font-size:16px}
-#retourDepart{color:#ffe1a6}
-#resultatsDepart{max-height:40dvh;overflow:auto}
-#resultatsDepart small{display:block}
+
 </style>
 <style>
 #modes,#geoControls,#repere{position:absolute;z-index:3}
@@ -649,23 +640,126 @@ nav button{padding:0 6px;font-size:12px}
 <button id="libre">Explorer librement</button>
 </div></dialog>
 <div id="salut" hidden role="status"></div>
+<style>
+#famille{position:absolute;inset:0;background:var(--bg);z-index:1}
+#app.en-famille>:not(#famille,#modes,#card,dialog){visibility:hidden!important;pointer-events:none}
+#app.en-famille #modes{display:flex}
+#app.en-famille #card{bottom:18px;max-height:calc(100% - 105px)}
+#f-zone,#f-traits,#f-cases{position:absolute;inset:0;touch-action:none;user-select:none;overflow:hidden}
+#f-zone{cursor:grab;outline-offset:-4px}#f-zone.drag{cursor:grabbing}
+#f-zone{mask-image:linear-gradient(to bottom,transparent 58px,black 96px,black calc(100% - 78px),transparent calc(100% - 15px))}
+#f-traits,#f-cases{pointer-events:none}
+#f-cases{overflow:visible;transform-origin:0 0;width:0;height:0}
+#f-zone:focus:not(:focus-visible){outline:none}
+#f-cases .pers{pointer-events:auto;position:absolute;display:flex;align-items:center;gap:12px;width:202px;height:90px;padding:0 14px;text-align:left;background:#09221c;border:1.6px solid #477062;border-radius:13px;color:var(--ink);box-shadow:0 4px 8px #081e1824;touch-action:none}
+#f-cases .pers:hover,#f-cases .pers:focus-visible,#f-cases .sel{border-color:var(--t);background:#163e34;box-shadow:0 0 0 2px var(--t)}
+#f-cases .moi{background:var(--ink);color:#103529;border-color:var(--ink)}
+#f-cases .moi:hover,#f-cases .moi.sel{background:#fffcef}
+#f-cases .pers .initiale{display:grid;place-items:center;background:color-mix(in srgb,var(--t) 15%,#092019);color:var(--t);font:22px var(--serif);width:42px;height:42px;flex-shrink:0;border-radius:50%}
+#f-cases .texte{flex:1;display:grid;line-height:1.14;gap:3px}
+#f-cases .texte>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#f-cases strong{font:400 20px/1.1 var(--serif)}#f-cases .nom{font-size:15px}
+#f-cases small{color:#b4c9bb;font-size:13px}#f-cases .moi small{color:#345c50}
+#f-cases .doute{position:absolute;top:-11px;right:9px;background:#573e20;color:#ffdf9a;border-radius:12px;padding:2px 9px;font-size:12px}
+#f-cases.simple .initiale,#f-cases.simple small{display:none}
+#f-cases.simple .pers{text-align:center;padding:0 6px}
+#f-cases.simple strong{font:600 26px/1.1 Figtree,system-ui}
+#f-cases.simple .nom{font-size:21px}
+#f-cases.simple .doute{font-size:16px;top:-18px}
+#f-recherche,#f-outils,#f-mini,#f-legende,#f-aide{position:absolute}
+#f-recherche{top:calc(18px + env(safe-area-inset-top,0px));right:20px;width:270px;z-index:3}
+#f-nom,#f-resultats,#f-outils>*,#f-mini,#f-legende{background:var(--deep);border-radius:11px}
+#f-nom{width:100%;height:44px;border:1px solid var(--line);padding:0 14px}
+#f-nom::placeholder{color:var(--soft)}
+#f-resultats{max-height:min(54dvh,450px);overflow:auto;border:1px solid var(--line);margin-top:5px;padding:5px}
+#f-resultats button{display:block;width:100%;text-align:left;padding:8px 10px}
+#f-resultats small{display:block}#f-outils{right:20px;bottom:20px;display:grid;justify-items:end;gap:8px}
+#f-outils>button{border:1px solid #547461}#f-outils>button:hover,#f-outils button:hover{background:#245044}
+#f-outils div{display:flex}#f-outils div button:not(:last-child){width:46px;font-size:21px;padding:0}
+#f-mini{left:20px;bottom:20px;text-align:center;padding:9px;color:var(--soft);font-size:13px}
+#f-plan{display:block;width:176px;height:69px;cursor:crosshair;touch-action:none}
+#f-compte{margin-top:6px;line-height:1.25}
+#f-legende{bottom:20px;left:50%;transform:translateX(-50%);display:flex;gap:17px;padding:12px 18px;font-size:13px;color:var(--soft);white-space:nowrap;pointer-events:none}
+#f-legende i{display:inline-block;width:19px;border-top:2px solid #91c6aa;vertical-align:middle;margin-right:6px}
+#f-legende span:nth-child(2) i{border-top:2px dashed #ffda93}
+#f-legende span:nth-child(3) i{border-top:2px dotted #b1c7d8}
+#f-aide{top:calc(85px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);pointer-events:none;font-size:14px;color:var(--soft);background:var(--deep);border-radius:12px;padding:7px 14px;max-width:95vw;text-align:center}
+#f-aide:empty{display:none}
+#app.en-famille:has(#card:not([hidden])) :is(#f-legende,#f-mini,#f-aide){display:none}
+@media(max-width:760px){
+#f-zone{mask-image:linear-gradient(to bottom,transparent 100px,black 135px,black calc(100% - 107px),transparent calc(100% - 20px))}
+#app.en-famille #modes{left:10px;right:10px;top:calc(env(safe-area-inset-top,0px) + 60px);justify-content:space-between}
+#app.en-famille #modes button{flex:auto}
+#f-recherche{top:calc(9px + env(safe-area-inset-top,0px));left:11px;right:11px;width:auto}
+#f-nom{height:42px}
+#f-mini{bottom:calc(13px + env(safe-area-inset-bottom,0px));left:10px;padding:5px 7px;font-size:11px}
+#f-plan{width:105px;height:53px}
+#f-outils{right:10px;bottom:calc(13px + env(safe-area-inset-bottom,0px));gap:5px}
+#f-outils>button{font-size:13px;min-height:39px}
+#f-legende{display:none}#f-aide{top:calc(118px + env(safe-area-inset-top,0px));font-size:12px;width:max-content}
+#app.en-famille #card{bottom:calc(12px + env(safe-area-inset-bottom,0px));max-height:44%;left:10px;right:10px;width:auto}
+#app.en-famille:has(#card:not([hidden])) #f-outils{display:none}
+}
+@media(max-height:540px){#f-plan,#f-aide,#f-legende{display:none}#f-mini{max-width:130px}#app.en-famille #card{max-height:58%}}
+
+
+#f-cases .pers{transition:opacity .16s,background .16s,border-color .16s}
+#f-cases .pers:not(.moi){border-color:color-mix(in srgb,var(--t) 57%,#143029)}
+#f-cases small{opacity:var(--visibilite,1)}
+#f-cases .pers.trajet{border-color:#ffefb0;box-shadow:0 0 0 1px #ffefb0,0 0 18px #ffdc7930}
+#f-cases .pers.sel{box-shadow:0 0 0 3px #ffefb0,0 0 25px #ffefb035}
+#f-cases .f-photo{display:none;width:54px;height:68px;object-fit:cover;border-radius:8px}
+#f-cases.photos .f-photo{display:block}
+#f-cases.photos .avec-photo .initiale{display:none}
+#f-legende span:nth-child(2) i{border-color:#c5dcd0}
+#card .f-lien{background:#e5eee3;border-radius:11px;padding:12px 14px;margin-bottom:15px;line-height:1.45}
+#card .f-lien small{font-size:14px;color:#214e40;margin:4px 0}
+#f-zone .pers:focus-visible{outline-color:#fff8c4}
+@media(min-width:1000px){
+#app.en-famille:has(#card:not([hidden])) #f-aide:not(:empty){display:block;left:calc(50% + 190px);color:#fff3be}
+}
+@media(prefers-reduced-motion:reduce){#f-cases .pers{transition:none}}
+
+
+@media(max-width:980px){
+ #app:not(.geo) #modes:has(#depart) button{font-size:13px;padding:0 7px}
+}
+@media(max-width:760px){
+ #app:not(.geo) #modes{left:10px;right:10px}
+ #app:not(.geo) #modes button{flex:1}
+ #app:not(.geo) #modes:has(#depart) button{font-size:clamp(11px,3.3vw,14px);padding:0 3px}
+ #app:not(.geo) #modes #depart{flex:1.55;white-space:normal;line-height:1.1}
+}
+@media(min-width:761px) and (max-width:930px){
+ #app:not(.geo) #modes:has(#depart) #depart{white-space:normal;max-width:96px;line-height:1.1}
+}
+</style>
 <div id="app">
 <div id="modes" role="group" aria-label="Rubriques">
 <button id="e-arbre" aria-pressed="true">Arbre</button>
 <button id="e-lieux" aria-pressed="false">Lieux</button>
 <button id="e-histoires" aria-pressed="false">Histoires</button>
-<button id="depart" aria-haspopup="dialog">Ma branche</button>
+<button id="e-famille" aria-pressed="false" aria-controls="famille">Famille</button>
+<button id="depart" aria-haspopup="dialog">Changer de personne</button>
 </div>
-<dialog id="choixDepart" aria-labelledby="titreDepart">
-<button id="fermerDepart" aria-label="Fermer">×</button>
-<h2 id="titreDepart">D’où partir ?</h2>
-<strong id="departActuel"></strong>
-<p>Recherchez votre nom. Si votre fiche manque, choisissez un parent ou un grand-parent pour voir ses ancêtres.</p>
-<input id="nomDepart" type="search" aria-label="Chercher un point de départ" placeholder="Prénom ou nom" autocomplete="off" autofocus>
-<button id="retourDepart" hidden></button>
-<div id="resultatsDepart"></div>
-<small>Ce choix reste dans cet onglet. Le lien partagé ne change pas.</small>
-</dialog>
+<section id="famille" aria-label="Famille entière" hidden>
+  <div id="f-zone" role="region" tabindex="0" aria-label="Arbre de toute la famille. Flèches pour se déplacer, plus et moins pour le zoom, zéro pour tout voir.">
+    <canvas id="f-traits" aria-hidden="true"></canvas>
+    <div id="f-cases"></div>
+  </div>
+  <div id="f-recherche">
+    <input id="f-nom" type="search" aria-label="Chercher dans toute la famille" placeholder="Chercher une personne" autocomplete="off">
+    <div id="f-resultats" hidden></div>
+  </div>
+  <div id="f-legende"><span><i></i>Filiation</span><span><i></i>À vérifier</span><span><i></i>Fratrie</span></div>
+  <div id="f-mini"><canvas id="f-plan" aria-label="Plan de la famille"></canvas><div id="f-compte"></div></div>
+  <div id="f-outils">
+    <button id="f-retour" hidden>← Retour</button><button id="f-moi">Me retrouver</button>
+    <div><button id="f-moins" aria-label="Dézoomer">−</button><button id="f-plus" aria-label="Zoomer">+</button><button id="f-tout">Tout voir</button></div>
+  </div>
+  <div id="f-aide" role="status"></div>
+</section>
+
 <div id="geoControls" hidden><div><button id="v-carte" aria-pressed="true">Carte</button><button id="v-branches" aria-pressed="false">Par branche</button></div></div><select id="filtre" hidden aria-label="Parcours affichés"></select><span id="libreFiltre" aria-hidden="true"></span>
 <canvas id="carte" hidden role="img" aria-label="Carte des communes de la famille"></canvas>
 <div id="temps" hidden><button id="rejouer" aria-label="Rejouer les parcours dans le temps">▶ Rejouer</button><input id="an" type="range" aria-label="Année"><span id="annee">Toutes dates</span><span id="instant" role="status"></span></div>
@@ -707,7 +801,7 @@ nav button{padding:0 6px;font-size:12px}
 </section>
 <nav id="nav" aria-label="Forme de l'arbre"></nav>
 </div>
-<script src="arbre.js?v=694d92862ff079c1"></script>
+<script src="arbre.js?v=250ac0fd220a1589"></script>
 <script>
 /* Page en ligne : prendre seule la dernière version publiée, sans interrompre une lecture. */
 if(/^https?:$/.test(location.protocol))(()=>{
