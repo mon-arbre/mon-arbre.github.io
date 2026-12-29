@@ -669,14 +669,12 @@ html:not(.entree-prete) #accueil:not([open]) .centre>:not(.marque){visibility:hi
 #portailInstallation h1{color:#f9edcf;font:normal clamp(2.4rem,9vw,4rem)/1.08 Georgia,serif;margin:0 0 24px}
 #portailInstallation p{margin:0 0 20px}
 #portailInstallation h2{color:#f9edcf;font-size:1.25rem;margin:26px 0 8px}
-#portailInstallation button,#aideInstallation button{width:100%;min-height:54px;padding:10px 16px;background:#f4e9d1;color:#0d2b24;border-radius:8px;font:700 1.125rem/1.35 system-ui}
-#portailInstallation button:focus-visible,#aideInstallation button:focus-visible{outline:3px solid white;outline-offset:4px}
+#portailInstallation button{width:100%;min-height:54px;padding:10px 16px;background:#f4e9d1;color:#0d2b24;border-radius:8px;font:700 1.125rem/1.35 system-ui}
+#portailInstallation button:focus-visible{outline:3px solid white;outline-offset:4px}
 #portailInstallation section:focus{outline:none}
-#aideInstallation{width:min(31rem,calc(100vw - 28px));max-height:90dvh;overflow:auto;overflow-wrap:anywhere;background:#102f27;color:#f9f4e7;border:1px solid #587467;border-radius:15px;padding:clamp(16px,5vw,28px);font:1.125rem/1.55 system-ui}
-#aideInstallation::backdrop{background:#03181388}
-#aideInstallation h2{margin:0;font:normal 1.65rem/1.2 Georgia,serif;outline:none}
-#aideInstallation ol{padding-left:28px}
-#aideInstallation li+li{margin-top:12px}
+#aideInstallationManuelle{overflow-wrap:anywhere}
+#aideInstallationManuelle ol{text-align:left;padding-left:28px}
+#aideInstallationManuelle li+li{margin-top:12px}
 #confirmationInstallation{margin:18px 0;font-size:19px;line-height:1.55}
 #confirmationInstallation strong{color:#f9edcf}
 @media(min-width:840px){#invitation{right:25px;left:auto;bottom:30px}}
@@ -692,22 +690,19 @@ html:not(.entree-prete) #accueil:not([open]) .centre>:not(.marque){visibility:hi
 <img id="iconeInstallation" width="72" height="72" alt="">
 <h1 id="titrePortailInstallation">Mon Arbre</h1>
 <p>Installez Mon Arbre pour retrouver votre famille dans l’application.</p>
+<div id="actionsInstallation">
 <button id="installerDepuisAccueil" type="button">Installer Mon Arbre</button>
-<p id="etatInstallation" role="status" tabindex="-1" hidden></p>
+<div id="aideInstallationManuelle" hidden>
+<ol id="etapesInstallation"></ol>
+</div>
 <div id="applicationDejaInstallee">
 <h2>Mon Arbre est déjà installé&nbsp;?</h2>
 <p id="ouvrirApplication">Ouvrez l’application Mon Arbre pour vous connecter.</p>
 </div>
+</div>
+<p id="etatInstallation" role="status" tabindex="-1" hidden></p>
 </section>
 </main>
-<dialog id="aideInstallation" aria-labelledby="titreInstallation">
-<h2 id="titreInstallation" tabindex="-1" autofocus>Installer Mon Arbre</h2>
-<p id="confirmationInstallation" hidden>Dans la fenêtre du navigateur, <strong>choisissez « Installer »</strong> pour ajouter l’icône Mon Arbre.</p>
-<div id="aideInstallationManuelle">
-<ol id="etapesInstallation"></ol>
-</div>
-<form method="dialog"><button id="quitterInstallation">Retour</button></form>
-</dialog>
 <dialog id="accueil" aria-labelledby="titreAccueil">
 <canvas id="rameaux" aria-hidden="true"></canvas>
 <canvas id="billes" aria-hidden="true"></canvas>
@@ -1038,11 +1033,8 @@ body:has(#app.en-famille) #salut{display:none!important}
   const portail=element('portailInstallation');
   const depuisAccueil=element('installerDepuisAccueil');
   const etat=element('etatInstallation');
-  const aide=element('aideInstallation');
-  const titreAide=element('titreInstallation');
-  const confirmation=element('confirmationInstallation');
+  const actions=element('actionsInstallation');
   const aideManuelle=element('aideInstallationManuelle');
-  const quitterInstallation=element('quitterInstallation');
   const agent=navigator.userAgent;
   const ios=/iPhone|iPad|iPod/.test(agent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   const android=/Android/.test(agent);
@@ -1052,39 +1044,45 @@ body:has(#app.en-famille) #salut{display:none!important}
     : /Windows/.test(agent) ? 'Ouvrez le menu Démarrer et cherchez « Mon Arbre ».'
     : 'Cherchez « Mon Arbre » dans vos applications.';
   let demandeInstallation=null;
+  let installationEnCours=false;
+  let installationConfirmee=false;
   element('ouvrirApplication').textContent=ouvrir+' Vous pourrez ensuite vous connecter.';
   function installationTerminee(){
-    if(!etat.hidden)return;
+    installationConfirmee=true;
     demandeInstallation=null;
     etat.hidden=false;
     etat.textContent='Mon Arbre est installé. '+ouvrir+' Vous pourrez ensuite vous connecter.';
-    depuisAccueil.hidden=true;
-    element('applicationDejaInstallee').hidden=true;
-    if(!aide.open)etat.focus();
+    actions.hidden=true;
+    etat.focus();
   }
   async function installer(){
+    if(installationEnCours||installationConfirmee)return;
     if(demandeInstallation){
       const demande=demandeInstallation;
       demandeInstallation=null;
-      titreAide.textContent='Confirmez l’installation';
-      confirmation.hidden=false;
+      installationEnCours=true;
       aideManuelle.hidden=true;
-      quitterInstallation.textContent='Retour';
-      aide.setAttribute('aria-describedby',confirmation.id);
-      aide.showModal();
+      actions.hidden=true;
+      etat.textContent='Installation en cours…';
+      etat.hidden=false;
       try{
         const {outcome}=await demande.prompt();
-        if(outcome==='accepted')installationTerminee();
-        aide.close();
-        if(outcome==='accepted')etat.focus();
-        return;
-      }catch{}
+        if(outcome==='accepted'){
+          if(!installationConfirmee)installationTerminee();
+          return;
+        }
+      }catch{
+        // Le navigateur peut retirer l’invitation avant le clic.
+      }finally{
+        installationEnCours=false;
+        if(!installationConfirmee){
+          actions.hidden=false;
+          etat.hidden=true;
+          depuisAccueil.focus();
+        }
+      }
+      if(installationConfirmee||demandeInstallation)return;
     }
-    titreAide.textContent='Installer Mon Arbre';
-    confirmation.hidden=true;
-    aideManuelle.hidden=false;
-    quitterInstallation.textContent='Retour';
-    aide.removeAttribute('aria-describedby');
     let etapes;
     if(ios){
       etapes=['Touchez le bouton Partager (le carré avec une flèche vers le haut).',
@@ -1107,15 +1105,15 @@ body:has(#app.en-famille) #salut{display:none!important}
       li.textContent=texte;
       return li;
     }));
-    if(!aide.open)aide.showModal();
-    aide.scrollTop=0;
+    aideManuelle.hidden=false;
   }
   window.addEventListener('beforeinstallprompt',event=>{
     event.preventDefault();
+    if(installationConfirmee)return;
     demandeInstallation=event;
+    aideManuelle.hidden=true;
   });
   window.addEventListener('appinstalled',installationTerminee);
-  aide.onkeydown=event=>event.stopPropagation();
   depuisAccueil.onclick=installer;
   element('iconeInstallation').src='/mon-arbre-192.png';
   portail.hidden=false;
