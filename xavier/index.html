@@ -3,6 +3,8 @@
 <style>body{margin:0}[hidden]{display:none!important}</style>
 <meta name="robots" content="noindex,nofollow">
 <title>Mon Arbre</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/mon-arbre-192.png">
 
 <style>
 :root{color-scheme:dark;--bg:#0d2b24;--deep:#092019;--ink:#f3f6ea;--soft:#b4c9bb;--line:#2c5447}
@@ -657,6 +659,17 @@ html:not(.entree-prete) #accueil:not([open]) .centre>:not(.marque){visibility:hi
 #invitation button{flex:1;min-height:42px;border-radius:7px;border:1px solid #768f83;font:500 15px system-ui}
 #invitation button[value=oui]{background:#f4e9d1;color:#0d2b24;border-color:#f4e9d1}
 #invitation button:hover{border-color:white}
+#installationInvitation{margin-top:16px;padding-top:12px;border-top:1px solid #587467}
+#installationInvitation label{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;cursor:pointer;font:15px system-ui}
+#installerChoix{width:20px;height:20px;accent-color:#f4e9d1}
+#installerDepuisInvitation{width:100%}
+#installerDepuisAccueil{display:block;margin:4px auto 0;padding:8px;min-height:44px;color:inherit;text-decoration:underline;text-underline-offset:3px}
+#installerDepuisAccueil[hidden]{display:none}
+#aideInstallation{width:min(390px,calc(100vw - 28px));max-height:90dvh;overflow:auto;background:#102f27;color:#f9f4e7;border:1px solid #587467;border-radius:15px;padding:22px;font:16px/1.5 system-ui}
+#aideInstallation::backdrop{background:#03181388}
+#aideInstallation h2{margin:0;font:normal 24px/1.2 Georgia,serif}
+#aideInstallation ol{padding-left:24px}
+#aideInstallation button{width:100%;min-height:44px;background:#f4e9d1;color:#0d2b24;border-radius:7px}
 @media(min-width:840px){#invitation{right:25px;left:auto;bottom:30px}}
 @media(prefers-reduced-motion:no-preference){#invitation[open]{animation:invite .32s ease-out both}@keyframes invite{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}}
 </style>
@@ -664,6 +677,16 @@ html:not(.entree-prete) #accueil:not([open]) .centre>:not(.marque){visibility:hi
 <h2 id="titreInvitation" tabindex="-1" autofocus>Un coup de main pour améliorer Mon Arbre ?</h2>
 <p id="texteInvitation">Votre nom sera mémorisé pour améliorer l’expérience.</p>
 <form method="dialog"><button value="non">Non merci</button><button value="oui">OK</button></form>
+<div id="installationInvitation" hidden>
+<label><input id="installerChoix" type="checkbox" checked autocomplete="off"><span id="installerLibelle"></span></label>
+<button id="installerDepuisInvitation" type="button">Installer Mon Arbre</button>
+</div>
+</dialog>
+<dialog id="aideInstallation" aria-labelledby="titreInstallation">
+<h2 id="titreInstallation">Installer Mon Arbre</h2>
+<ol id="etapesInstallation"></ol>
+<p>Vous pouvez aussi continuer avec le lien habituel.</p>
+<form method="dialog"><button autofocus>Revenir à Mon Arbre</button></form>
 </dialog>
 <dialog id="accueil" aria-labelledby="titreAccueil">
 <canvas id="rameaux" aria-hidden="true"></canvas>
@@ -685,6 +708,7 @@ html:not(.entree-prete) #accueil:not([open]) .centre>:not(.marque){visibility:hi
 </form>
 
 <button id="libre">Explorer librement</button>
+<button id="installerDepuisAccueil" type="button" hidden>Installer Mon Arbre</button>
 </div></dialog>
 <div id="salut" hidden role="status"></div>
 <style>
@@ -982,7 +1006,7 @@ body:has(#app.en-famille) #salut{display:none!important}
 </section>
 <nav id="nav" aria-label="Forme de l'arbre"></nav>
 </div>
-<script src="../arbre.js?v=565fbb53e5697355"></script>
+<script src="../arbre.js?v=c9a355bea2d8aa8f"></script>
 <script>
 /* Page en ligne : prendre seule la dernière version publiée, sans interrompre une lecture. */
 if(/^https?:$/.test(location.protocol))(()=>{
