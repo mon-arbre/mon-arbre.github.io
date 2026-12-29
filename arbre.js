@@ -8,6 +8,10 @@ if(collection.liens && document.querySelector('link[rel="manifest"]')){
   const depuisAccueil=element('installerDepuisAccueil');
   const depuisInvitation=element('installerDepuisInvitation');
   const aide=element('aideInstallation');
+  const titreAide=element('titreInstallation');
+  const confirmation=element('confirmationInstallation');
+  const aideManuelle=element('aideInstallationManuelle');
+  const quitterInstallation=element('quitterInstallation');
   const modeApplication=matchMedia('(display-mode: standalone)');
   const agent=navigator.userAgent;
   const ios=/iPhone|iPad|iPod/.test(agent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -25,12 +29,24 @@ if(collection.liens && document.querySelector('link[rel="manifest"]')){
     if(demandeInstallation){
       const demande=demandeInstallation;
       demandeInstallation=null;
+      titreAide.textContent='Confirmez l’installation';
+      confirmation.hidden=false;
+      aideManuelle.hidden=true;
+      quitterInstallation.textContent='Continuer sans installer';
+      aide.setAttribute('aria-describedby',confirmation.id);
+      aide.showModal();
       try{
         const {outcome}=await demande.prompt();
         if(outcome==='accepted'){installationConfirmee=true;afficherInstallation()}
+        aide.close();
         return;
       }catch{}
     }
+    titreAide.textContent='Installer Mon Arbre';
+    confirmation.hidden=true;
+    aideManuelle.hidden=false;
+    quitterInstallation.textContent='Revenir à Mon Arbre';
+    aide.removeAttribute('aria-describedby');
     let etapes;
     if(ios){
       etapes=['Touchez le bouton Partager (le carré avec une flèche vers le haut).',
@@ -52,7 +68,7 @@ if(collection.liens && document.querySelector('link[rel="manifest"]')){
       li.textContent=texte;
       return li;
     }));
-    aide.showModal();
+    if(!aide.open)aide.showModal();
   }
   window.addEventListener('beforeinstallprompt',event=>{
     event.preventDefault();
