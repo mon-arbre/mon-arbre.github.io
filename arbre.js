@@ -1672,6 +1672,63 @@ function installerFamille(plan){
  for(const p of P){let i=index.get(p.id);tones[i]=p.g<2?CREAM:REG[p.q].c;queue.push(i)}
  for(const i of queue)for(const j of links[i])if(!tones[j]){tones[j]=tones[i];queue.push(j)}
  for(let i=0;i<people.length;i++)tones[i]??='#abc3bb';
+ // Au-dessus des grands-parents, réserver une colonne à chaque ascendance.
+ // Conserver les couples et l'ordre des foyers à l'intérieur de chaque rang.
+ const colonnes=[];
+ function separerBranches(){
+   const base=parents[root].flatMap(i=>parents[i]).sort((a,b)=>xs[a]-xs[b]);
+   const couleurs=[...new Set(base.map(i=>tones[i]))].filter(c=>REG.some(r=>r.c===c));
+   if(couleurs.length<2||base.some(i=>ys[i]!==-2*DY))return;
+   const rangs=new Map(),foyers=new Map();
+   for(const i of allIds){
+     if(ys[i]>=-2*DY)continue;
+     if(!rangs.has(ys[i]))rangs.set(ys[i],[]);
+     rangs.get(ys[i]).push(i);
+     if(foyers.has(i))continue;
+     const groupe=new Set([i]);
+     for(const j of groupe)for(const m of mates[j])if(ys[m]===ys[i])groupe.add(m);
+     for(const j of groupe)foyers.set(j,groupe)
+   }
+   const autres=[],blocs=couleurs.map(c=>({c,rows:[],width:0}));
+   for(const row of rangs.values()){
+     row.sort((a,b)=>xs[a]-xs[b]);
+     const lignes=blocs.map(()=>[]),reste=[];
+     for(const g of new Set(row.map(i=>foyers.get(i)))){
+       const membres=[...g].sort((a,b)=>xs[a]-xs[b]);
+       const q=couleurs.indexOf(tones[membres[0]]);
+       (q<0?reste:lignes[q]).push(membres)
+     }
+     lignes.forEach((groups,q)=>{
+       const width=groups.reduce((s,g)=>s+g.length+.23,0);
+       blocs[q].width=Math.max(blocs[q].width,width);
+       blocs[q].rows.push({groups,width})
+     });
+     autres.push(reste)
+   }
+   const total=blocs.reduce((s,b)=>s+b.width,0);
+   if(!total)return;
+   const gap=Math.max(2,total*.04);
+   for(const b of blocs)b.width=Math.max(b.width,total*.15,2);
+   let start=-(blocs.reduce((s,b)=>s+b.width,0)+gap*(blocs.length-1))/2;
+   for(const b of blocs){
+     const centre=start+b.width/2;
+     for(const {groups,width} of b.rows){
+       let x=centre-(width-1.23)/2;
+       for(const g of groups){
+         for(const i of g)xs[i]=DX*x++;
+         x+=.23
+       }
+     }
+     colonnes.push({c:b.c,x:centre*DX});
+     start+=b.width+gap
+   }
+   for(const groups of autres){
+     let x=start;
+     for(const g of groups){for(const i of g)xs[i]=DX*x++;x+=.23}
+   }
+   for(const i of allIds)points[i][0]=xs[i]
+ }
+ separerBranches();
  const unknown=(i,j)=>{const d=people[i];return d.rattachement_a_verifier||d[d.pere===people[j].id?'statut_pere':'statut_mere']!=='prouve'};
  const segments=[],lanes=new Map(),sets=new Map(),traces=new Map();
  const edge=(i,j)=>Math.min(i,j)*people.length+Math.max(i,j);
@@ -1795,11 +1852,7 @@ function installerFamille(plan){
  }
  function bounds(){
    k=Math.max(minimum,Math.min(3,k));
-   // Laisser le point sous le curseur en place, puis recentrer au retour à la vue entière.
-   // « Me retrouver » doit pouvoir centrer même une personne en bordure dès 1,25 ×.
-   const room=selId>=0?1:Math.max(0,Math.min(1,5*(1-fit/k)));
-   const clampAxis=(value,mid,span)=>mid+Math.max(-span*room/2,Math.min(span*room/2,value-mid));
-   cx=clampAxis(cx,midX,wide);cy=clampAxis(cy,midY,tall)
+   cx=Math.max(minX,Math.min(maxX,cx));cy=Math.max(minY,Math.min(maxY,cy))
  }
  function interrompre(){
    cancelAnimationFrame(animation);
@@ -1817,6 +1870,7 @@ function installerFamille(plan){
  }
  function scaleAt(u,v,scale){
    interrompre();
+   if(scale<k&&(pinchRoot||Math.hypot((cx-xs[root])*k,(cy-ys[root])*vertical())<2)){u=w/2;v=h/2}
    const [x,y]=world(u,v);k=Math.max(minimum,Math.min(3,scale));
    cx=x-(u-w/2)/k;cy=y-(v-h/2)/vertical();bounds();invalidate()
  }
@@ -1837,7 +1891,7 @@ function installerFamille(plan){
    fitY=Math.min(.96,Math.max(50,h-2*margin)/tall);
    fit=Math.min(Math.max(60,w-36)/wide,fitY);
    if(fit<.25)fitY=Math.max(fit,Math.min(.205,fitY));
-   minimum=fit*.52;
+   minimum=fit*.48;
    if(opening){opening(false);opening=null}
    else {if(k<=oldFit+1e-7){interrompre();k=fit*Math.min(1,k/oldFit)}bounds()}
    invalidate()
@@ -1965,27 +2019,28 @@ function installerFamille(plan){
       g.fillStyle='#092019';g.fillRect(l,v+6,r-l,20);g.fillStyle=active?'#fff':'#c3d9cd';g.fillText(t,(l+r)/2,v+16)
     }
     if(overview()&&!transition){
-      const base=h/2+tall*vertical()/2;
+      const base=h/2+(maxY-cy)*vertical();
       g.font='16px Georgia';g.fillStyle='#fffef6';g.textAlign='center';
       const label=short(root),pad=Math.min(w/2,g.measureText(label).width/2+6);
-      g.fillText(label,Math.max(pad,Math.min(w-pad,screen(root)[0])),base+17,w-12);
+      if(onscreen.includes(root))g.fillText(label,Math.max(pad,Math.min(w-pad,screen(root)[0])),base+17,w-12);
       const sorted=REG.map(r=>({...r,grp:onscreen.filter(i=>tones[i]===r.c)})).filter(r=>r.grp.length);
       if(h>=540&&root===index.get(ME.id)){
-        g.font=(mobile()?'14':'22')+'px Georgia';
-        const y=h/2-tall*vertical()/2-(mobile()?30:38);
+        const font=mobile()?14:Math.min(22,Math.round(w/48));
+        g.font=font+'px Georgia';
         const limit=w/Math.max(1,sorted.length)-16;
+        const placed=[],positions=onscreen.map(screen);
         for(const r of sorted){
-          r.x=r.grp.reduce((s,i)=>s+screen(i)[0],0)/r.grp.length;
-          r.half=Math.min(limit,g.measureText(r.n).width)/2
-        }
-        let edge=10;
-        for(const r of sorted.sort((a,b)=>a.x-b.x)){
-          r.x=Math.max(edge+r.half,r.x);edge=r.x+r.half+12
-        }
-        edge=w-10;
-        for(const r of sorted.reverse()){
-          r.x=Math.min(edge-r.half,r.x);edge=r.x-r.half-12;
-          g.fillStyle=r.c;g.fillText(r.n,r.x,y,limit)
+          const col=colonnes.find(b=>b.c===r.c);
+          const anchor=col?w/2+(col.x-cx)*k:r.grp.reduce((s,i)=>s+screen(i)[0],0)/r.grp.length;
+          if(anchor<0||anchor>w)continue;
+          const half=Math.min(limit,g.measureText(r.n).width)/2;
+          const x=Math.max(half+6,Math.min(w-half-6,anchor));
+          const top=Math.min(...r.grp.map(i=>screen(i)[1]),...positions.filter(p=>Math.abs(p[0]-x)<half+6).map(p=>p[1]));
+          let y=top-font-8;
+          while(placed.some(p=>Math.abs(x-p.x)<half+p.half+8&&Math.abs(y-p.y)<font+6))y-=font+7;
+          if(y<(mobile()?169:101))continue;
+          placed.push({x,y,half});
+          g.fillStyle=r.c;g.fillText(r.n,x,y,limit)
         }
       }
     }
@@ -2185,7 +2240,7 @@ function installerFamille(plan){
    return best
  }
  const pointers=new Map();
- let moved=false,origin,previous;
+ let moved=false,origin,previous,pinchRoot=false;
  function gesture(){
   let [u,v]=pointers.values();
   return v?[(u[0]+v[0])/2,(u[1]+v[1])/2,Math.max(1,Math.hypot(u[0]-v[0],u[1]-v[1]))]:[...u,0]
@@ -2194,6 +2249,7 @@ function installerFamille(plan){
    if(e.button)return;
    interrompre();dismiss();search.blur();box.setPointerCapture(e.pointerId);
    pointers.set(e.pointerId,[e.clientX,e.clientY]);origin=previous=gesture();moved=pointers.size>1;
+   pinchRoot=moved&&Math.hypot((cx-xs[root])*k,(cy-ys[root])*vertical())<2;
    if(!moved)box.focus({preventScroll:true})
  };
  box.onpointermove=e=>{
@@ -2204,13 +2260,16 @@ function installerFamille(plan){
    pointers.set(e.pointerId,[e.clientX,e.clientY]);let g=gesture();
    if(!moved&&Math.hypot(g[0]-origin[0],g[1]-origin[1])<5)return;
    moved=true;box.classList.add('drag');selectBranch(selId);
-   cx-=(g[0]-previous[0])/k;cy-=(g[1]-previous[1])/vertical();
+   if(pinchRoot&&g[2]>origin[2])pinchRoot=false;
+   if(!pinchRoot){
+     cx-=(g[0]-previous[0])/k;cy-=(g[1]-previous[1])/vertical()
+   }
    if(previous[2]&&g[2])scaleAt(g[0],g[1],k*g[2]/previous[2]);previous=g;bounds();invalidate()
  };
  box.onpointerleave=()=>{if(selId<0)selectBranch(-1)};
  box.onpointercancel=box.onpointerup=e=>{
    if(!pointers.has(e.pointerId))return;
-   pointers.delete(e.pointerId);if(pointers.size){previous=gesture();moved=true;return}
+   pinchRoot=false;pointers.delete(e.pointerId);if(pointers.size){previous=gesture();moved=true;return}
    box.classList.remove('drag');
    if(moved||e.type==='pointercancel')return;
    const i=hit(e.clientX,e.clientY);
