@@ -71,9 +71,9 @@ REG.forEach((_,q)=>{const a=P.filter(p=>p.g>1&&p.q==q);if(!a.some(p=>p.g==2&&p.n
   for(const p of a){const t=2*(p.u-lo)/(hi-lo||1);p.col=mele(DEGRADE[q][t<1?0:1],DEGRADE[q][t<1?1:2],t<1?t:t-1)}});
 /* proches hors lignée directe : la recherche les trouve et mène à l'ancêtre le plus proche */
 const norm=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),KIN=[];
-function partirDe(d,libre=false,famille=familleActive,partage=false){
+function partirDe(d,libre=false,famille=familleActive){
   if(chemin&&location.protocol!=='file:')history.replaceState(null,'',new URL('../',location.href));
-  history.replaceState({essai:{id:d.id,libre,famille,partage}},'');
+  history.replaceState({essai:{id:d.id,libre,famille}},'');
   location.reload()
 }
 $('depart').onclick=()=>ouvrirAccueil(true);
@@ -3726,7 +3726,7 @@ function ramureAccueil(o,anime=true){
  dessiner(t0)
 }
 // L'accueil reste monté. Seul le calcul de l'arbre est renouvelé.
-function allerAuCentre(o,partage){
+function allerAuCentre(o){
  const fond=sceneRonde;
  suspendre();cancelAnimationFrame(renduRond);cancelAnimationFrame(horlogeAccueil);
  arret.abort();observateurs.forEach(v=>v.disconnect());
@@ -3734,7 +3734,7 @@ function allerAuCentre(o,partage){
  $('salut').hidden=true;
  if(chemin&&location.protocol!=='file:')history.replaceState(null,'',new URL('../',location.href));
  document.documentElement.dataset.personne='';
- lancerArbre({id:o.d.id,famille:o.famille,libre:false,partage},fond)
+ lancerArbre({id:o.d.id,famille:o.famille,libre:false},fond)
 }
 function envol(fond){
  const fen=$('accueil'),ancien=$('rameaux'),billes=$('billes'),voile=$('horizon'),nom=$('revelation');
@@ -3747,11 +3747,16 @@ function envol(fond){
    voile.width=voile.height=1;nom.hidden=true;
    sceneRonde=null;ouverture=false;
    $('entree').inert=false;$('libre').disabled=false;
+   if(fond)proposerPartage();
    if(choisi===origineArbre){
-     $('salut').innerHTML='<strong>'+esc(prenom)+'</strong>'+esc(bilan);
-     $('salut').hidden=false;
-     const id=setTimeout(()=>$('salut').hidden=true,3200);
-     arret.signal.addEventListener('abort',()=>clearTimeout(id),{once:true})
+     const saluer=()=>{
+       $('salut').innerHTML='<strong>'+esc(prenom)+'</strong>'+esc(bilan);
+       $('salut').hidden=false;
+       const id=setTimeout(()=>$('salut').hidden=true,3200);
+       arret.signal.addEventListener('abort',()=>clearTimeout(id),{once:true})
+     };
+     if(invitation?.open)ecouter(invitation,'close',saluer,{once:true});
+     else saluer()
    }
  };
  grow=99;
@@ -3841,16 +3846,18 @@ function envol(fond){
 }
 
 const champ=$('qui');
-// Seule une sélection volontaire à l'accueil déclenche un partage pour cette visite.
+// Une réponse positive ne vaut que pour la visite en cours.
 const serviceVisites='https://mon-arbre-compteur.gallantjoust256.chatgpt.site/visite';
 // Un ancien accueil en cache doit rester utilisable, sans activer le partage.
-const accueilCompatible=!!$('libelleMemo')&&!!$('accordVisite')&&!!$('etatVisite')&&!!$('effacerVisite')&&!$('sansPartage');
-const partagePossible=accueilCompatible&&location.origin==='https://mon-arbre.github.io'&&!!collection.liens&&!!crypto.randomUUID;
+const invitation=$('invitation');
+const partagePossible=!!invitation&&location.origin==='https://mon-arbre.github.io'&&!!collection.liens&&!!crypto.randomUUID;
 const cleEssai=partagePossible?'mon-arbre-choix-v3':'branche-famille-v2';
 function retenirProfil(profil){
   try{
     if(partagePossible)localStorage.removeItem('branche-famille-v2');
-    localStorage.setItem(cleEssai,profil?profil.repere:'off')
+    if(profil)localStorage.setItem(cleEssai,partagePossible?profil.nom:profil.repere);
+    else if(partagePossible)localStorage.removeItem(cleEssai);
+    else localStorage.setItem(cleEssai,'off')
   }catch{}
 }
 let visite=null,retirerId=null,actifDepuis=0,dernierGeste=0,tempsActif=0,dernierEnvoi=-1;
@@ -3883,9 +3890,21 @@ function noterVisite(type,nom){
   if(visite.items.length>120)visite.items.shift();
   envoyerVisite(true)
 }
+function proposerPartage(){
+  if(!partagePossible||!choisi?.vivant||demande.libre||invitation.open||retirerId)return;
+  const profil=vivants.find(o=>o.famille===familleActive&&o.d.id===choisi.id);
+  if(!profil)return;
+  invitation.returnValue='';
+  invitation.onkeydown=e=>e.stopPropagation();
+  invitation.onclose=()=>{
+    invitation.onclose=null;
+    if(arret.signal.aborted||invitation.returnValue!=='oui'||retirerId)return;
+    retenirProfil(profil);
+    commencerVisite()
+  };
+  invitation.showModal()
+}
 function commencerVisite(){
-  $('effacerVisite').hidden=true;$('effacerVisite').disabled=false;
-  if(!partagePossible||demande?.partage!==true||demande.libre||!choisi?.vivant)return;
   imageActe.addEventListener('load',()=>{if(lecteurActe.open)noterVisite('Acte',imageActe.dataset.titre)});
   visite={id:crypto.randomUUID(),accepted:true,name:choisi.prenoms.split(' (')[0].slice(0,50),seq:0,items:[]};
   retirerId=visite.id;
@@ -3922,10 +3941,8 @@ if($('effacerVisite'))$('effacerVisite').onclick=async()=>{
   $('etatVisite').textContent=ok?'Partage arrêté et visite effacée.':'Partage arrêté. Réessayez pour effacer la visite.';
 };
 function actualiserEntree(){
-  if(!partagePossible)return;
-  $('libelleMemo').textContent='Retenir mon choix et partager ma visite';
-  $('accordVisite').hidden=false;
-  $('accordVisite').textContent='Case cochée, cet appareil retient votre nom et Thomas voit pendant 30 jours votre prénom, votre temps actif et les contenus consultés, même en ouverture automatique.';
+  $('memo').closest('label').hidden=partagePossible;
+  $('entree').classList.toggle('sansMemo',partagePossible)
 }
 const motsAccueil=s=>norm(s).replace(/[^a-z0-9]+/g,' ').trim();
 const vivants=arbres.flatMap((arbre,famille)=>arbre.personnes.filter(d=>
@@ -3936,7 +3953,7 @@ const vivants=arbres.flatMap((arbre,famille)=>arbre.personnes.filter(d=>
   const parents=[d.pere,d.mere].map(id=>arbres[famille].personnes.find(x=>x.id===id)).filter(Boolean).map(p=>nomAffiche(p)).join(' et ');
   return {d,famille,nom,prenom,patronyme,cle:motsAccueil(nom),repere:JSON.stringify([nom,parents])}
 }));
-let selection=null,minuteur=0,composition=false,ouverture=false,partageRetenu=null;
+let selection=null,minuteur=0,composition=false,ouverture=false;
 function suspendre(){clearTimeout(minuteur);minuteur=0}
 function choisirAccueil(o){
   suspendre();selection=o;champ.value=o.nom;$('precision').textContent=''
@@ -3952,14 +3969,12 @@ function candidatsPour(q,complet){
 function decouvrir(o){
  if(ouverture||!o||!$('accueil').open)return;
  suspendre();ouverture=true;
- const actif=$('memo').checked&&(!partageRetenu||partageRetenu===o.repere);
- retenirProfil(actif?o:null);
+ if(!partagePossible)retenirProfil($('memo').checked?o:null);
  champ.blur();$('entree').inert=true;$('libre').disabled=true;
- allerAuCentre(o,partagePossible&&actif)
+ allerAuCentre(o)
 }
 function chercherAccueil(){
  suspendre();if(ouverture)return;
- if(partageRetenu){$('memo').checked=false;partageRetenu=null}
  selection=null;$('precision').textContent='';
  if(composition||!champ.value||!$('accueil').open)return;
  const saisie=champ.value,q=motsAccueil(saisie),liste=candidatsPour(q,true);
@@ -3986,12 +4001,9 @@ function ouvrirAccueil(changer=false){
   try{
     const pref=localStorage.getItem(cleEssai);
     if(!partagePossible)$('memo').checked=pref!=='off';
-    const correspondances=vivants.filter(o=>o.repere===pref);
+    const correspondances=vivants.filter(o=>o.repere===pref||(partagePossible&&o.nom===pref));
     if(!changer&&correspondances.length===1){
       choisirAccueil(correspondances[0]);
-      if(partagePossible){
-        partageRetenu=pref;$('memo').checked=true
-      }
     }
   }catch{}
   actualiserEntree();ouverture=false;$('entree').inert=false;$('libre').disabled=false;
@@ -4007,13 +4019,13 @@ $('entree').onsubmit=e=>{
   champ.focus()
 };
 $('memo').onchange=()=>{
-  partageRetenu=null;suspendre();
+  suspendre();
   if(!$('memo').checked)retenirProfil(null);
   if(!selection&&champ.value){champ.focus();chercherAccueil()}
 };
 $('libre').onclick=()=>{suspendre();partirDe(initial,true)};
 const ro=observer(size);ro.observe($('app'));size();label();requestAnimationFrame(t=>{last=t;frame(t)});
-commencerVisite();
+$('effacerVisite').hidden=true;$('effacerVisite').disabled=false;
 if(!demande)ouvrirAccueil();
 else if(choisi&&choisi!==origineArbre){
   if($('accueil').open)envol(fondPrecedent);
