@@ -541,7 +541,6 @@ nav button{padding:0 6px;font-size:12px}
 #entree label.memo{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;font-size:13px;color:#c6dcd0}
 #memo{accent-color:#e4b66a;width:16px;height:16px}
 #entree #accordVisite{max-width:365px;margin:0 auto 6px;font-size:13px;line-height:1.4;color:#c6dcd0;text-wrap:balance}
-#sansPartage{min-height:44px;color:#ffda99;font-size:15px;text-decoration:underline;text-underline-offset:4px}
 #effacerVisite{font-size:14px;color:#ffda99;text-decoration:underline}
 #etatVisite{font-size:13px;color:#ffda99}
 #libre{display:block;margin:6px auto 0;color:#f7d392;text-decoration:underline;text-underline-offset:5px;font-size:15px}
@@ -561,9 +560,8 @@ nav button{padding:0 6px;font-size:12px}
 <input type="search" id="qui" autocomplete="off" placeholder="Votre prénom ou votre nom" aria-label="Votre prénom ou votre nom" aria-controls="suggestions"></div>
 <div id="suggestions"></div><div id="precision" role="status"></div>
 <label class="memo"><input type="checkbox" id="memo" checked><span id="libelleMemo">Retenir mon choix sur cet appareil</span></label>
-<div id="accordVisite" hidden>Si vous partagez cette visite, Thomas verra pendant 30 jours votre prénom, votre temps actif et les contenus consultés.</div>
+<div id="accordVisite" hidden></div>
 <button id="entrer" aria-describedby="accordVisite">Découvrir mon arbre　→</button>
-<button id="sansPartage" hidden>Entrer sans partager</button>
 <button id="effacerVisite" type="button" hidden>Arrêter le partage et effacer cette visite</button>
 <div id="etatVisite" role="status"></div>
 </form>

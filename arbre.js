@@ -3169,7 +3169,12 @@ function chercherAccueil(){
 champ.oninput=chercherAccueil;
 champ.onkeydown=e=>{
   if(e.key==='ArrowDown'){e.preventDefault();suggestions.firstElementChild?.focus()}
-  if(partagePossible&&e.key==='Enter'&&!e.isComposing){e.preventDefault();$('sansPartage').click()}
+  if(partagePossible&&e.key==='Enter'&&!e.isComposing&&$('memo').checked){
+    e.preventDefault();
+    if(optionsAccueil.length===1)choisirAccueil(optionsAccueil[0]);
+    if(selection)$('entrer').focus();
+    else $('precision').textContent=optionsAccueil.length?'Choisissez votre fiche dans la liste.':'Saisissez un prénom ou un nom.'
+  }
 };
 suggestions.onkeydown=e=>{
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){
@@ -3181,9 +3186,7 @@ function actualiserEntree(){
   const actif=$('memo').checked;
   $('libelleMemo').textContent='Retenir mon choix et partager ma visite';
   $('accordVisite').hidden=false;
-  $('accordVisite').textContent=actif?'Si vous partagez cette visite, Thomas verra pendant 30 jours votre prénom, votre temps actif et les contenus consultés.':'Votre choix ne sera pas mémorisé et cette nouvelle visite restera privée.';
-  $('entrer').textContent=actif?'Entrer et partager ma visite':'Entrer sans partager';
-  $('sansPartage').hidden=!actif;
+  $('accordVisite').textContent=actif?'En entrant, vous partagez avec Thomas votre prénom, votre temps actif et les contenus consultés, visibles 30 jours. Décochez pour garder votre visite privée.':'Votre choix ne sera pas mémorisé et cette nouvelle visite restera privée.';
 }
 function ouvrirAccueil(changer=false){
   $('etatVisite').textContent='';
