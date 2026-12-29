@@ -3,7 +3,7 @@
 <style>body{margin:0}[hidden]{display:none!important}</style>
 <meta name="robots" content="noindex,nofollow">
 <title>Mon Arbre</title>
-<link rel="manifest" href="/manifest.webmanifest">
+<link rel="manifest" href="/manifest.webmanifest?v=9c3246e20dbbb98a">
 <link rel="apple-touch-icon" href="/mon-arbre-192.png">
 
 <style>
@@ -672,6 +672,9 @@ html:not(.entree-prete) #accueil:not([open]) .centre>:not(.marque){visibility:hi
 #portailInstallation button{width:100%;min-height:54px;padding:10px 16px;background:#f4e9d1;color:#0d2b24;border-radius:8px;font:700 1.125rem/1.35 system-ui}
 #portailInstallation button:focus-visible{outline:3px solid white;outline-offset:4px}
 #portailInstallation section:focus{outline:none}
+#applicationDejaInstallee summary{cursor:pointer;min-height:44px;padding-block:10px;font-weight:700;color:#f9edcf}
+#applicationDejaInstallee a,#ouvrirApresInstallation{display:inline-flex;align-items:center;min-height:44px;color:#f9edcf;text-underline-offset:.2em}
+#applicationDejaInstallee :is(summary,a):focus-visible,#ouvrirApresInstallation:focus-visible{outline:3px solid white;outline-offset:4px}
 #aideInstallationManuelle{overflow-wrap:anywhere}
 #aideInstallationManuelle ol{text-align:left;padding-left:28px}
 #aideInstallationManuelle li+li{margin-top:12px}
@@ -695,12 +698,14 @@ html:not(.entree-prete) #accueil:not([open]) .centre>:not(.marque){visibility:hi
 <div id="aideInstallationManuelle" hidden>
 <ol id="etapesInstallation"></ol>
 </div>
-<div id="applicationDejaInstallee">
-<h2>Mon Arbre est déjà installé&nbsp;?</h2>
+<details id="applicationDejaInstallee">
+<summary>Mon Arbre est déjà installé&nbsp;?</summary>
 <p id="ouvrirApplication">Ouvrez l’application Mon Arbre pour vous connecter.</p>
-</div>
+<a href="/application/">Accéder à la connexion</a>
+</details>
 </div>
 <p id="etatInstallation" role="status" tabindex="-1" hidden></p>
+<a id="ouvrirApresInstallation" href="/application/" hidden>Ouvrir Mon Arbre</a>
 <button id="rechargerApplication" type="button" hidden>Réessayer</button>
 </section>
 </main>
@@ -1024,18 +1029,19 @@ body:has(#app.en-famille) #salut{display:none!important}
 <script>
 (()=>{
   if(!document.querySelector('link[rel="manifest"]'))return;
-  const lancementApplication=new URLSearchParams(location.search).get('application')==='1'
-    ||navigator.standalone===true
-    ||['standalone','minimal-ui','window-controls-overlay','tabbed','fullscreen']
-      .some(mode=>matchMedia('(display-mode: '+mode+')').matches);
-  let sessionApplication=false;
-  try{
-    if(lancementApplication)sessionStorage.setItem('mon-arbre-application','1');
-    sessionApplication=sessionStorage.getItem('mon-arbre-application')==='1';
-  }catch{}
-  if(lancementApplication||sessionApplication){
+  const modesApplication=['standalone','minimal-ui','window-controls-overlay','tabbed','fullscreen']
+    .map(mode=>matchMedia('(display-mode: '+mode+')'));
+  const signalApplication=()=>navigator.standalone===true||modesApplication.some(mode=>mode.matches);
+  const urlApplication=document.documentElement.hasAttribute('data-application')
+    ||new URLSearchParams(location.search).get('application')==='1';
+  let applicationLancee=false;
+  function demarrerApplication(){
+    if(applicationLancee)return;
+    applicationLancee=true;
+    document.getElementById('portailInstallation').hidden=true;
+    try{sessionStorage.setItem('mon-arbre-application','1')}catch{}
     const script=document.createElement('script');
-    script.src='/arbre.js?v=72c8a4c0a477474f';
+    script.src='/arbre.js?v=f7dbaa87614819f1';
     script.onerror=()=>{
       const portail=document.getElementById('portailInstallation');
       const etat=document.getElementById('etatInstallation');
@@ -1049,8 +1055,17 @@ body:has(#app.en-famille) #salut{display:none!important}
       etat.focus();
     };
     document.head.append(script);
+  }
+  let sessionApplication=false;
+  try{sessionApplication=sessionStorage.getItem('mon-arbre-application')==='1'}catch{}
+  if(urlApplication||signalApplication()||sessionApplication){
+    demarrerApplication();
     return;
   }
+  const verifierMode=()=>{if(signalApplication())demarrerApplication()};
+  for(const mode of modesApplication)mode.addEventListener?.('change',verifierMode);
+  window.addEventListener('pageshow',verifierMode);
+  window.addEventListener('focus',verifierMode);
   const element=id=>document.getElementById(id);
   const portail=element('portailInstallation');
   const depuisAccueil=element('installerDepuisAccueil');
@@ -1075,6 +1090,7 @@ body:has(#app.en-famille) #salut{display:none!important}
     etat.hidden=false;
     etat.textContent='Mon Arbre est installé. '+ouvrir+' Vous pourrez ensuite vous connecter.';
     actions.hidden=true;
+    element('ouvrirApresInstallation').hidden=false;
     etat.focus();
   }
   async function installer(){
