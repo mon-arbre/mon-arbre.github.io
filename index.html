@@ -707,25 +707,9 @@ nav button{padding:0 6px;font-size:12px}
 #f-cases.simple strong{font:600 26px/1.1 Figtree,system-ui}
 #f-cases.simple .nom{font-size:21px}
 #f-cases.simple .doute{font-size:16px;top:-18px}
-#f-portee[hidden],body:has(#app.en-famille) #salut{display:none!important}
-#f-portee{position:absolute;display:flex;gap:2px;top:calc(16px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:var(--deep);padding:3px;border-radius:12px;border:1px solid #416357;white-space:nowrap}
-#f-portee button{font-size:14px;padding:0 12px;min-height:38px;border-radius:9px;color:var(--soft)}
-#f-portee button{position:relative;z-index:1;transition:color .28s}
-#f-portee button[aria-pressed=true]{color:#fff}
-#f-portee:before{content:"";position:absolute;inset:3px auto 3px 3px;width:calc(45% - 3px);border-radius:9px;background:#295346;transition:left .48s cubic-bezier(.22,.85,.29,1),width .48s}
-#f-portee:has(#f-complet[aria-pressed=true]):before{left:45%;width:calc(55% - 3px)}
-@media(prefers-reduced-motion:reduce){#f-portee:before,#f-portee button{transition:none}}
-#f-portee button:hover{color:white}
-@media(min-width:761px) and (max-width:1120px){
- #f-portee{top:calc(74px + env(safe-area-inset-top,0px))}
- #f-aide{display:none}
-}
-@media(max-width:760px){
- #f-portee{top:calc(118px + env(safe-area-inset-top,0px))}
- #f-portee button{min-height:32px;font-size:13px}
- #f-aide{display:none}
-}
-@media(max-height:540px){#f-portee{top:auto;bottom:10px}#f-mini{display:none}#f-outils{right:6px}#f-portee{left:10px;transform:none}#f-portee button{font-size:12px;padding:0 6px}}
+body:has(#app.en-famille) #salut{display:none!important}
+@media(max-width:1120px){#f-aide{display:none}}
+@media(max-height:540px){#f-mini{display:none}#f-outils{right:6px}}
 #f-recherche,#f-outils,#f-mini,#f-legende,#f-aide{position:absolute}
 #f-recherche{top:calc(18px + env(safe-area-inset-top,0px));right:20px;width:270px;z-index:3}
 #f-nom,#f-resultats,#f-outils>*,#f-mini,#f-legende{background:var(--deep);border-radius:11px}
@@ -827,10 +811,6 @@ nav button{padding:0 6px;font-size:12px}
     <canvas id="f-traits" aria-hidden="true"></canvas>
     <div id="f-cases"></div>
   </div>
-  <div id="f-portee" role="group" aria-label="Personnes affichées">
-    <button id="f-personnel" aria-pressed="true" title="Mes ancêtres, leurs descendants et les conjoints">Ma famille</button>
-    <button id="f-complet" aria-pressed="false" title="Inclure les familles des conjoints et les groupes à part">Arbre complet</button>
-  </div>
   <div id="f-recherche">
     <input id="f-nom" type="search" aria-label="Chercher dans ma famille" placeholder="Chercher une personne" autocomplete="off">
     <div id="f-resultats" hidden></div>
@@ -885,7 +865,7 @@ nav button{padding:0 6px;font-size:12px}
 </section>
 <nav id="nav" aria-label="Forme de l'arbre"></nav>
 </div>
-<script src="arbre.js?v=cf234dab975ec196"></script>
+<script src="arbre.js?v=317645117dc395a0"></script>
 <script>
 /* Page en ligne : prendre seule la dernière version publiée, sans interrompre une lecture. */
 if(/^https?:$/.test(location.protocol))(()=>{
