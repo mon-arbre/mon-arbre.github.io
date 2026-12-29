@@ -1680,12 +1680,14 @@ function installerFamille(plan){
   let x=path.map(p=>p[0]),y=path.map(p=>p[1]);
   segments.push({ids,path,color,style,x1:Math.min(...x),x2:Math.max(...x),y1:Math.min(...y),y2:Math.max(...y)})
  }
+ let midX,midY;
  function layout(){
  segments.length=0;lanes.clear();sets.clear();traces.clear();
  const xx=[...shown].map(i=>xs[i]),yy=[...shown].map(i=>ys[i]);
  minX=Math.min(...xx)-160;maxX=Math.max(...xx)+160;
  minY=Math.min(...yy)-100;maxY=Math.max(...yy)+100;
  wide=maxX-minX;tall=maxY-minY;
+ midX=(minX+maxX)/2;midY=(minY+maxY)/2;
  for(const [a,b] of couples){
    if(!shown.has(a)||!shown.has(b))continue;
    segment([a,b],[points[a],points[b]],'#bfdbca',3);
@@ -1768,7 +1770,6 @@ function installerFamille(plan){
  let w,h,ratio,cx=0,cy=-DY*.95,k=1,minimum=.05,selId=-1,hot=-1,focusSet=new Set(),pending=0,animation=0,opening=true;
  // La vue d’ensemble répartit les générations sur la hauteur utile.
  let fit=.05,fitY=.05;
- const midX=(minX+maxX)/2,midY=(minY+maxY)/2;
  function vertical(z=k){
    if(transition)return transition.y;
    if(z>=.25||fit>=.25)return z;
@@ -1794,7 +1795,9 @@ function installerFamille(plan){
  }
  function bounds(){
    k=Math.max(minimum,Math.min(3,k));
-   const room=selId>=0||fit>=.25&&k>fit?1:Math.max(0,Math.min(1,(k/fit-1)/1.4));
+   // Laisser le point sous le curseur en place, puis recentrer au retour à la vue entière.
+   // « Me retrouver » doit pouvoir centrer même une personne en bordure dès 1,25 ×.
+   const room=selId>=0?1:Math.max(0,Math.min(1,5*(1-fit/k)));
    const clampAxis=(value,mid,span)=>mid+Math.max(-span*room/2,Math.min(span*room/2,value-mid));
    cx=clampAxis(cx,midX,wide);cy=clampAxis(cy,midY,tall)
  }
@@ -1819,7 +1822,7 @@ function installerFamille(plan){
  }
  function home(anim=true){
    const size=Math.max(fit*1.25,mobile()?Math.min(.67,w/570):Math.max(.61,Math.min(1.05,w/1720,h/1010)));
-   jump(mobile()?0:-DX*.27,-DY*(mobile()?.46:.47),size,anim)
+   jump(xs[root],ys[root],size,anim)
  }
  function full(anim=true){
    jump(midX,midY,fit,anim)
