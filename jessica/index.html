@@ -548,24 +548,104 @@ nav button{padding:0 6px;font-size:12px}
 #salut{position:fixed;left:50%;bottom:23%;transform:translateX(-50%);z-index:20;width:max-content;max-width:92vw;padding:15px 25px;border:1px solid #e8c68b66;border-radius:18px;text-align:center;background:#08271ff5;color:#c9e2d5;pointer-events:none;box-shadow:0 10px 40px #0004}
 #salut strong{display:block;font:normal 26px Georgia;color:#ffe0ab}
 @media(max-height:620px){#arbrisseau{display:none}#accueil .centre{padding:16px}#accueil h1{font-size:35px}#accueil p{margin-bottom:12px}}
+
+#accueil{background:#0d2b24;color:#f3f6ea;isolation:isolate;overflow-x:hidden}
+#accueil::backdrop{background:transparent}
+#rameaux{position:fixed;inset:0;width:100vw;height:100dvh;pointer-events:none;z-index:-1}
+#accueil .centre{position:relative;min-height:100%;justify-content:center;padding:32px 22px;max-width:510px;margin:auto}
+#accueil .marque{font:italic 24px/1.2 Georgia,serif;text-transform:none;letter-spacing:-.02em;color:#e9cf9e;margin:0 auto 18px;display:flex;align-items:center;gap:14px}
+#accueil .marque::before,#accueil .marque::after{content:'';height:1px;width:34px;background:#d9bd8759}
+#accueil h1{font:normal clamp(44px,5.25vw,76px)/1.08 Georgia,serif;letter-spacing:-.055em;margin:0 0 15px;color:#faf8ea;white-space:nowrap}
+#accueil h1 em{font-weight:400}
+#accueil p{font-size:16px;line-height:1.55;max-width:335px;color:#c6d6c9;text-wrap:balance;margin:0 auto 26px}
+#entree{width:min(100%,372px)}
+#accueil .saisie{background:#0b241e99;border-color:#94af997a;border-radius:7px;gap:13px}
+#qui{font-size:16px;min-height:54px}
+#accueil .saisie svg{color:#e6d2a9;width:20px}
+#suggestions{border-radius:7px;box-shadow:0 12px 30px #041e1766}
+#suggestions:empty{margin:0}
+#entree label.memo{font-size:13px;gap:8px;color:#c1d4c8;min-height:48px}
+#memo{accent-color:#e9cf9e}
+#entrer{margin:0;background:#f2deb3;color:#122f25;min-height:54px;border-radius:7px;font:600 16px system-ui;transition:background .25s}
+#entrer:hover{background:#f9e9c8}
+#entrer span{font:24px Georgia;vertical-align:-1px;display:inline-block;margin-left:12px;transition:transform .35s}
+#entrer:hover span{transform:translateX(4px)}
+#accueil .aide{font-size:13px;margin:22px auto 0;color:#a8c1b4}
+#libre{margin-top:0;font-size:14px;color:#e6d2a9;text-decoration-color:#e6d2a970}
+#accueil.sortie .centre{opacity:0;transform:scale(.94);transition:opacity .32s,transform .52s}
+#accueil.sortie{pointer-events:none;overflow:hidden}
+#accueil.arrivee .centre{display:none}
+#accueil.arrivee{overflow:hidden}
+@media(max-width:600px){
+ #accueil .centre{padding:26px 8vw}
+ #accueil .marque{font-size:22px;margin-bottom:16px}
+ #accueil h1{font-size:clamp(35px,11.8vw,52px)}
+ #accueil p{font-size:15px;margin-bottom:21px}
+ #accueil .aide{font-size:12px}
+ #qui{font-size:16px}
+}
+@media(max-height:520px){#accueil .centre{padding:18px}#accueil .marque,#accueil .aide{display:none}#accueil h1{font-size:38px;margin-bottom:6px}#accueil p{font-size:14px;margin-bottom:10px}}
+@media(prefers-reduced-motion:reduce){#accueil *{transition:none!important}}
+#billes{position:fixed;inset:0;width:100vw;height:100dvh;pointer-events:none;z-index:-1}
+#accueil .marque{font:italic 26px/1.2 "Baskerville Old Face",Baskerville,Georgia,serif;letter-spacing:-.02em;color:#e3c996;margin:0 0 17px}
+#accueil .marque::before,#accueil .marque::after{display:none}
+#accueil h1{font:normal clamp(48px,5.9vw,86px)/1.07 "Baskerville Old Face",Baskerville,Georgia,serif;letter-spacing:-.019em;margin:0 0 35px}
+#accueil h1 em{font:italic .95em Georgia,serif;letter-spacing:-.034em;padding-left:.025em;padding-right:.035em}
+#entree{width:min(100%,358px);position:relative}
+#accueil .saisie{border:0;border-bottom:1px solid #afc5b88a;border-radius:0;background:transparent;padding:0 4px;box-shadow:none}
+#accueil .saisie:focus-within{outline:0;border-color:#f1dfba;box-shadow:0 1px #f1dfba}
+#accueil .saisie svg{stroke:#bcd2c6;width:19px}
+#qui{font:17px/1.45 system-ui;min-height:48px;color:#faf8ea}
+#qui::placeholder{color:#c3d6c9}
+#suggestions:not(:empty){position:absolute;top:44px;left:-8px;right:-8px;z-index:2;background:#102f26;border:1px solid #496356;max-height:min(28dvh,230px);box-shadow:0 12px 35px #061b16aa}
+#precision:not(:empty){padding:9px 0 0;font-size:13px}
+#entree label.memo{min-height:55px;font-size:13px;color:#bacdc3}
+#memo{width:15px;height:15px;cursor:pointer}
+#accueil #entrer{width:auto;min-width:255px;padding:0 22px;min-height:47px;font:550 15px system-ui;letter-spacing:.005em;border-radius:5px;background:#f4e9d1}
+#accueil #entrer:hover{background:#fffae9}
+#entrer span{font-size:21px;margin-left:10px}
+#accueil #libre{margin-top:11px;min-height:42px;font-size:14px;color:#c3d6c9;text-decoration-color:#adc7b96b}
+#accueil #libre:hover{color:white}
+@media(max-width:670px){
+ #accueil h1{font-size:clamp(34px,12.4vw,65px);margin-bottom:26px}
+ #accueil .marque{font-size:23px;margin-bottom:12px}
+ #entree{width:min(100%,310px)}
+ #qui{font-size:16px}
+ #accueil #entrer{min-width:min(100%,245px)}
+}
+@media(max-height:510px){#accueil h1{font-size:40px;margin-bottom:10px}#accueil .marque{display:none}#entree label.memo{min-height:40px}#accueil #libre{margin:0}}
+
+#horizon{pointer-events:none;position:fixed;inset:0;width:100vw;height:100dvh;z-index:1}
+#revelation{position:fixed;top:calc(50% - clamp(56px,10vh,105px));left:50%;width:95%;text-align:center;z-index:2;opacity:0;color:#ffefcf;font:italic clamp(40px,7vw,98px)/1.12 "Baskerville Old Face",Georgia,serif;letter-spacing:-.03em;pointer-events:none;text-shadow:0 2px 22px #0d2b24}
+#accueil.sortie .centre{transition:opacity .32s ease,transform .56s ease;transform:scale(1.055)}
+#accueil.sortie #rameaux,#accueil.sortie #billes{will-change:transform,opacity}
+#salut{background:#0b241fee;border:1px solid #e8c68b42;box-shadow:none;padding:9px 22px;border-radius:10px;font-size:14px;bottom:15%;animation:poser 3.2s both}
+#salut strong{font:italic 26px/1.1 Georgia,serif;margin-bottom:3px}
+@keyframes poser{0%,100%{opacity:0}15%,80%{opacity:1}}
+@media(max-width:760px){#salut{bottom:24%}#revelation{font-size:clamp(34px,13vw,64px)}}
+@media(prefers-reduced-motion:reduce){#salut{animation:none}}
+
+#accueil::backdrop{backdrop-filter:none;background:transparent}
 </style>
 <dialog id="accueil" aria-labelledby="titreAccueil">
+<canvas id="rameaux" aria-hidden="true"></canvas>
+<canvas id="billes" aria-hidden="true"></canvas>
+<canvas id="horizon" aria-hidden="true"></canvas><div id="revelation" hidden></div>
 <div class="centre">
 <div class="marque">Mon Arbre</div>
-<svg id="arbrisseau" viewBox="-160 -213 320 231" aria-hidden="true"></svg>
-<h1 id="titreAccueil" tabindex="-1" autofocus>Qui êtes-vous ?</h1>
-<p>Choisissez votre nom pour voir l’arbre se dessiner à partir de vous.</p>
+<h1 id="titreAccueil" tabindex="-1" autofocus>Qui êtes-<em>vous</em> ?</h1>
+
 <form id="entree">
 <div class="saisie"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15L22 22"/></svg>
-<input type="search" id="qui" autocomplete="off" placeholder="Votre prénom ou votre nom" aria-label="Votre prénom ou votre nom" aria-controls="suggestions"></div>
-<div id="suggestions"></div><div id="precision" role="status"></div>
+<input type="search" id="qui" autocomplete="off" placeholder="Votre prénom et votre nom" aria-label="Votre prénom et votre nom" spellcheck="false" aria-describedby="precision"></div>
+<div id="precision" role="status"></div>
 <label class="memo"><input type="checkbox" id="memo" checked><span id="libelleMemo">Retenir mon choix sur cet appareil</span></label>
 <div id="accordVisite" hidden></div>
-<button id="entrer" aria-describedby="accordVisite">Découvrir mon arbre　→</button>
+<button id="entrer" aria-describedby="accordVisite">Découvrir mon arbre <span aria-hidden="true">→</span></button>
 <button id="effacerVisite" type="button" hidden>Arrêter le partage et effacer cette visite</button>
 <div id="etatVisite" role="status"></div>
 </form>
-<p class="aide">Votre nom manque ? Essayez celui d’un parent.</p>
+
 <button id="libre">Explorer librement</button>
 </div></dialog>
 <div id="salut" hidden role="status"></div>
@@ -627,7 +707,7 @@ nav button{padding:0 6px;font-size:12px}
 </section>
 <nav id="nav" aria-label="Forme de l'arbre"></nav>
 </div>
-<script src="../arbre.js?v=e3a2a49b1ca33366"></script>
+<script src="../arbre.js?v=dff211142490a8a5"></script>
 <script>
 /* Page en ligne : prendre seule la dernière version publiée, sans interrompre une lecture. */
 if(/^https?:$/.test(location.protocol))(()=>{
