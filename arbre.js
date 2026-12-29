@@ -3074,7 +3074,9 @@ for(const id of ['card','journey','hits'])panels.observe($(id));
 const cleEssai='branche-famille-v2',champ=$('qui'),suggestions=$('suggestions');
 // Seule une sélection volontaire à l'accueil déclenche un partage pour cette visite.
 const serviceVisites='https://mon-arbre-compteur.gallantjoust256.chatgpt.site/visite';
-const partagePossible=location.origin==='https://mon-arbre.github.io'&&!!collection.liens&&!!crypto.randomUUID;
+// Un ancien accueil en cache doit rester utilisable, sans activer le partage.
+const accueilCompatible=!!$('libelleMemo')&&!!$('accordVisite')&&!!$('etatVisite')&&!!$('effacerVisite')&&!$('sansPartage');
+const partagePossible=accueilCompatible&&location.origin==='https://mon-arbre.github.io'&&!!collection.liens&&!!crypto.randomUUID;
 let visite=null,retirerId=null,actifDepuis=0,dernierGeste=0,tempsActif=0,dernierEnvoi=-1;
 function transmettreVisite(payload){
   return fetch(serviceVisites,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',
@@ -3126,7 +3128,7 @@ function commencerVisite(){
   setInterval(()=>envoyerVisite(),20000);
   $('nav').addEventListener('click',e=>{if(e.target.closest('button'))noterVisite('Vue',VIEWS[view].t)});
 }
-$('effacerVisite').onclick=async()=>{
+if($('effacerVisite'))$('effacerVisite').onclick=async()=>{
   if(!retirerId)return;
   visite=null;
   $('depart').textContent='Changer de personne';
@@ -3189,7 +3191,8 @@ function actualiserEntree(){
   $('accordVisite').textContent=actif?'En entrant, vous partagez avec Thomas votre prénom, votre temps actif et les contenus consultés, visibles 30 jours. Décochez pour garder votre visite privée.':'Votre choix ne sera pas mémorisé et cette nouvelle visite restera privée.';
 }
 function ouvrirAccueil(changer=false){
-  $('etatVisite').textContent='';
+  if($('etatVisite'))$('etatVisite').textContent='';
+  if($('sansPartage'))$('sansPartage').hidden=true;
   champ.value='';chercherAccueil();$('memo').checked=true;
   try{
     const pref=localStorage.getItem(cleEssai);
