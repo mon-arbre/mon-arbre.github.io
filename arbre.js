@@ -128,12 +128,15 @@ let W=0,H=0,dpr=1,L=[],cur=new Float32Array(N*S),from=new Float32Array(N*S);
 // Un parent commun conserve sa seule place et ses autres liens restent des renvois.
 const niveaux=Array.from({length:MAXG+1},()=>[]);
 for(const p of P)if(p.g)niveaux[p.g].push(p);
-function positionsRadiales(vivant){
+function positionsRadiales(vivant,branche=null,arc=1,depart=0){
+  const rangs=branche?niveaux.map(r=>r.filter(p=>p.g>=2&&p.q===branche.q)):niveaux;
   // Concilier la largeur du rameau complet et le milieu des parents immédiats.
-  const base=P.map(p=>mix((p.lo+p.hi)/2,p.u+.5,.36)/leaves),place=base.slice();
+  const gauche=branche?branche.lo:0,largeur=branche?branche.hi-gauche:leaves;
+  const base=P.map(p=>(mix((p.lo+p.hi)/2,p.u+.5,.36)-gauche)/largeur),place=base.slice();
+  if(branche)place[branche.ch.i]=depart;
   const rayon=g=>vivant?170+165*g:RING*g;
-  const ouverture=vivant?1.12*Math.PI:TAU;
-  const contraintes=niveaux.map((rang,g)=>{
+  const ouverture=vivant?1.12*Math.PI:TAU*arc;
+  const contraintes=rangs.map((rang,g)=>{
     if(!rang.length)return;
     const cumul=[];let total=0;
     for(const [i,p] of rang.entries()){
@@ -147,7 +150,7 @@ function positionsRadiales(vivant){
     const pas=Math.min(.57/(total+1),espace/(ouverture*rayon(g)));
     const marges=cumul.map(x=>(x+.5)*pas);
     const vide=base[rang[0].i]+1-base[rang.at(-1).i];
-    return {marges,libre:1-(total+1)*pas,debord:vivant?0:Math.min(.125,vide*.42)}
+    return {marges,libre:1-(total+1)*pas,debord:vivant||branche?0:Math.min(.125,vide*.42)}
   });
   const axe=p=>place[p.i];
   const tension=(p,q)=>1+Math.min(2.5,Math.abs(axe(p)-axe(q))*ouverture*Math.min(p.g,q.g)*.85);
@@ -155,7 +158,8 @@ function positionsRadiales(vivant){
   // puis un retour répartissent l'effort sur les deux côtés de la fourche.
   const rigidite=1.1;
   for(let tour=0;tour<54;tour++)for(let j=1;j<=MAXG;j++){
-    const g=tour%2?MAXG+1-j:j,rang=niveaux[g],blocs=[];
+    const g=tour%2?MAXG+1-j:j,rang=rangs[g],blocs=[];
+    if(!rang.length)continue;
     const {marges,libre,debord}=contraintes[g];
     for(const [i,p] of rang.entries()){
       let poids=(p.fa||p.mo) ? .12 : .27,somme=base[p.i]*poids;
@@ -179,8 +183,7 @@ function positionsRadiales(vivant){
       }
       blocs.push(b)
     }
-    // Le cercle peut se prolonger dans un secteur vide sans rejoindre le
-    // début de la rangée. L'arbre vivant, lui, reste dans son éventail.
+    // Seul le cercle sans secteurs réservés peut déborder sur un arc libre.
     let limite=libre+debord;
     for(let k=0;k<blocs.length;k++){
       const b=blocs[k],x=clamp(b.somme/b.poids,-debord,limite);
@@ -190,7 +193,36 @@ function positionsRadiales(vivant){
   }
   return place
 }
-const cercle=positionsRadiales(false),ramure=positionsRadiales(true);
+// Sur les grands anneaux, réserver à chaque grand-parent le même secteur à
+// toutes les générations. Une découverte sous le prochain palier de 16
+// ne déplace ainsi aucune des trois autres branches.
+function cercleParBranches(){
+  const parts=b=>b?Math.ceil(Math.max(...niveaux.map(r=>r.filter(p=>p.q===b.q).length))/16):0;
+  const cotes=niveaux[1].map(p=>{
+    const pere=parts(p.fa),mere=parts(p.mo);
+    return {p,pere,mere,taille:Math.max(1,pere+mere)}
+  });
+  const total=cotes.reduce((s,c)=>s+c.taille,0),place=Array(N).fill(0);
+  let bord=0;
+  for(const {p,pere,mere,taille} of cotes){
+    // Orienter le parent vers la fourche, même si un côté est très fourni.
+    const milieu=taille/2;
+    place[p.i]=(bord+(pere&&mere?mix(milieu,pere,.25):milieu))/total;
+    const poser=(b,debut,poids)=>{
+      if(!b)return;
+      const largeur=poids/total,marge=Math.min(.006,largeur*.05);
+      const origine=debut/total+marge,arc=largeur-2*marge;
+      const angles=positionsRadiales(false,b,arc,(place[p.i]-origine)/arc);
+      for(const q of P)if(q.g>=2&&q.q===b.q)place[q.i]=origine+arc*angles[q.i]
+    };
+    poser(p.fa,bord,pere);
+    poser(p.mo,bord+pere,mere);
+    bord+=taille
+  }
+  return place
+}
+const orbites=positionsRadiales(false),ramure=positionsRadiales(true);
+const cercleDense=niveaux.some(r=>r.length>64),cercle=cercleDense?cercleParBranches():orbites;
 // Garder du feuillage sur les branches isolées sans recouvrir les voisins.
 for(const rang of niveaux)for(const [i,p] of rang.entries()){
   const voisin=Math.min(ramure[p.i]-(ramure[rang[i-1]?.i]??-1),(ramure[rang[i+1]?.i]??2)-ramure[p.i]);
@@ -206,8 +238,8 @@ const metroRow=[];
 function layouts(){
   const asp=clamp(W/Math.max(200,H-210),.55,2.1),pol=(a,r)=>[Math.cos(a)*r,Math.sin(a)*r],hgt=leaves*30;
   const mid=p=>(p.lo+p.hi)/2/leaves*TAU+Math.PI/2;
-  const centres=REG.map((_,q)=>P.find(p=>p.g===2&&p.q===q)).map(p=>p?cercle[p.i]:0);
-  const arm=p=>Math.PI/2+TAU*(p.g<2?cercle[p.i]:mix(centres[p.q],cercle[p.i],.76))+p.g*.245;
+  const centres=REG.map((_,q)=>P.find(p=>p.g===2&&p.q===q)).map(p=>p?orbites[p.i]:0);
+  const arm=p=>Math.PI/2+TAU*(p.g<2?orbites[p.i]:mix(centres[p.q],orbites[p.i],.76))+p.g*.245;
   L=VIEWS.map((_,v)=>{const A=new Float32Array(N*S),xy=[];
     const ang=p=>v==1?mix(-Math.PI*1.06,Math.PI*.06,ramure[p.i]):v==5?mid(p):v==4?arm(p):cercle[p.i]*TAU+Math.PI/2;
     const rad=p=>v==1?(p.g?170+p.g*165:0):v==4?(p.g?110+p.g*190:0):p.g*RING;
@@ -217,7 +249,16 @@ function layouts(){
     const direction=ang;
     P.forEach(p=>{const[x,y]=xy[p.i],[cx,cy]=p.ch?xy[p.ch.i]:[x,y];let a=[x,y],b=[x,y],w=3;
       if(p.ch){
-      if(v==0||v==5){const m=(rad(p)+rad(p.ch))/2;a=pol(direction(p.ch),p.g==1?0:m);b=pol(direction(p),m);w=2+Math.sqrt(p.n)*1.6}
+      if(v==0||v==5){
+        const m=(rad(p)+rad(p.ch))/2;
+        a=pol(direction(p.ch),p.g==1?0:m);b=pol(direction(p),m);w=2+Math.sqrt(p.n)*1.6;
+        if(v==0&&cercleDense){
+          // Rapprocher la courbe de la ligne directe sans masquer les fourches.
+          a=[mix(a[0],mix(cx,x,1/3),.68),mix(a[1],mix(cy,y,1/3),.68)];
+          b=[mix(b[0],mix(cx,x,2/3),.68),mix(b[1],mix(cy,y,2/3),.68)];
+          w=Math.min(w,13)
+        }
+      }
       if(v==1){if(p.g==1){a=[0,-350];b=[x*.25,-560]}else{const q=pol(direction(p.ch),66),r=pol(direction(p),66);a=[cx+q[0]*1.12,cy+q[1]];b=[x-r[0]*1.12,y-r[1]]}w=3+Math.pow(p.n,.62)*2.1}
       if(v==2){a=[mix(cx,x,.5),cy];b=[mix(cx,x,.5),y];w=5+Math.pow(p.n,.7)*3.4}
       if(v==3){w=9;if(Math.abs(y-cy)<1){a=[mix(cx,x,.33),y];b=[mix(cx,x,.66),y]}else{const s=Math.sign(y-cy)*24;a=[cx,y-s];b=[cx-24,y]}}
