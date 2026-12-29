@@ -662,19 +662,23 @@ html:not(.entree-prete) #accueil:not([open]) .centre>:not(.marque){visibility:hi
 #invitation button{flex:1;min-height:42px;border-radius:7px;border:1px solid #768f83;font:500 15px system-ui}
 #invitation button[value=oui]{background:#f4e9d1;color:#0d2b24;border-color:#f4e9d1}
 #invitation button:hover{border-color:white}
-#installationInvitation{margin-top:16px;padding-top:12px;border-top:1px solid #587467}
-#installationInvitation label{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;cursor:pointer;font:15px system-ui}
-#installerChoix{width:20px;height:20px;accent-color:#f4e9d1}
-#installerDepuisInvitation{width:100%}
-#installerDepuisAccueil{display:block;margin:4px auto 0;padding:8px;min-height:44px;color:inherit;text-decoration:underline;text-underline-offset:3px}
-#installerDepuisAccueil[hidden]{display:none}
-#aideInstallation{width:min(390px,calc(100vw - 28px));max-height:90dvh;overflow:auto;background:#102f27;color:#f9f4e7;border:1px solid #587467;border-radius:15px;padding:22px;font:16px/1.5 system-ui}
+#portailInstallation{position:fixed;inset:0;z-index:20;overflow:auto;background:#102f27;color:#f9f4e7;font:1.125rem/1.55 system-ui}
+#portailInstallation:not([hidden]){display:grid;align-items:safe center}
+#portailInstallation section{width:min(100%,36rem);margin-inline:auto;padding:clamp(20px,6vw,48px)}
+#portailInstallation img{display:block;width:72px;height:72px;margin-bottom:16px;border:1px solid #587467;border-radius:16px}
+#portailInstallation h1{color:#f9edcf;font:normal clamp(2.4rem,9vw,4rem)/1.08 Georgia,serif;margin:0 0 24px}
+#portailInstallation p{margin:0 0 20px}
+#portailInstallation h2{color:#f9edcf;font-size:1.25rem;margin:26px 0 8px}
+#portailInstallation button,#aideInstallation button{width:100%;min-height:54px;padding:10px 16px;background:#f4e9d1;color:#0d2b24;border-radius:8px;font:700 1.125rem/1.35 system-ui}
+#portailInstallation button:focus-visible,#aideInstallation button:focus-visible{outline:3px solid white;outline-offset:4px}
+#portailInstallation section:focus{outline:none}
+#aideInstallation{width:min(31rem,calc(100vw - 28px));max-height:90dvh;overflow:auto;overflow-wrap:anywhere;background:#102f27;color:#f9f4e7;border:1px solid #587467;border-radius:15px;padding:clamp(16px,5vw,28px);font:1.125rem/1.55 system-ui}
 #aideInstallation::backdrop{background:#03181388}
-#aideInstallation h2{margin:0;font:normal 24px/1.2 Georgia,serif}
-#aideInstallation ol{padding-left:24px}
+#aideInstallation h2{margin:0;font:normal 1.65rem/1.2 Georgia,serif;outline:none}
+#aideInstallation ol{padding-left:28px}
+#aideInstallation li+li{margin-top:12px}
 #confirmationInstallation{margin:18px 0;font-size:19px;line-height:1.55}
 #confirmationInstallation strong{color:#f9edcf}
-#aideInstallation button{width:100%;min-height:44px;background:#f4e9d1;color:#0d2b24;border-radius:7px}
 @media(min-width:840px){#invitation{right:25px;left:auto;bottom:30px}}
 @media(prefers-reduced-motion:no-preference){#invitation[open]{animation:invite .32s ease-out both}@keyframes invite{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}}
 </style>
@@ -682,19 +686,27 @@ html:not(.entree-prete) #accueil:not([open]) .centre>:not(.marque){visibility:hi
 <h2 id="titreInvitation" tabindex="-1" autofocus>Un coup de main pour améliorer Mon Arbre ?</h2>
 <p id="texteInvitation">Votre nom sera mémorisé pour améliorer l’expérience.</p>
 <form method="dialog"><button value="non">Non merci</button><button value="oui">OK</button></form>
-<div id="installationInvitation" hidden>
-<label><input id="installerChoix" type="checkbox" checked autocomplete="off"><span id="installerLibelle"></span></label>
-<button id="installerDepuisInvitation" type="button">Installer Mon Arbre</button>
-</div>
 </dialog>
+<main id="portailInstallation" hidden>
+<section tabindex="-1" aria-labelledby="titrePortailInstallation">
+<img id="iconeInstallation" width="72" height="72" alt="">
+<h1 id="titrePortailInstallation">Mon Arbre</h1>
+<p>Installez Mon Arbre pour retrouver votre famille dans l’application.</p>
+<button id="installerDepuisAccueil" type="button">Installer Mon Arbre</button>
+<p id="etatInstallation" role="status" tabindex="-1" hidden></p>
+<div id="applicationDejaInstallee">
+<h2>Mon Arbre est déjà installé&nbsp;?</h2>
+<p id="ouvrirApplication">Ouvrez l’application Mon Arbre pour vous connecter.</p>
+</div>
+</section>
+</main>
 <dialog id="aideInstallation" aria-labelledby="titreInstallation">
-<h2 id="titreInstallation">Installer Mon Arbre</h2>
+<h2 id="titreInstallation" tabindex="-1" autofocus>Installer Mon Arbre</h2>
 <p id="confirmationInstallation" hidden>Dans la fenêtre du navigateur, <strong>choisissez « Installer »</strong> pour ajouter l’icône Mon Arbre.</p>
 <div id="aideInstallationManuelle">
 <ol id="etapesInstallation"></ol>
-<p>Vous pouvez aussi continuer avec le lien habituel.</p>
 </div>
-<form method="dialog"><button id="quitterInstallation" autofocus>Revenir à Mon Arbre</button></form>
+<form method="dialog"><button id="quitterInstallation">Retour</button></form>
 </dialog>
 <dialog id="accueil" aria-labelledby="titreAccueil">
 <canvas id="rameaux" aria-hidden="true"></canvas>
@@ -716,7 +728,6 @@ html:not(.entree-prete) #accueil:not([open]) .centre>:not(.marque){visibility:hi
 </form>
 
 <button id="libre">Explorer librement</button>
-<button id="installerDepuisAccueil" type="button" hidden>Installer Mon Arbre</button>
 </div></dialog>
 <div id="salut" hidden role="status"></div>
 <style>
@@ -1014,7 +1025,104 @@ body:has(#app.en-famille) #salut{display:none!important}
 </section>
 <nav id="nav" aria-label="Forme de l'arbre"></nav>
 </div>
-<script src="../arbre.js?v=30b390bbaae81c5c"></script>
+<script>
+(()=>{
+  if(!document.querySelector('link[rel="manifest"]'))return;
+  if(matchMedia('(display-mode: standalone)').matches||navigator.standalone===true){
+    const script=document.createElement('script');
+    script.src='/arbre.js?v=b053e5fac3d5426f';
+    document.head.append(script);
+    return;
+  }
+  const element=id=>document.getElementById(id);
+  const portail=element('portailInstallation');
+  const depuisAccueil=element('installerDepuisAccueil');
+  const etat=element('etatInstallation');
+  const aide=element('aideInstallation');
+  const titreAide=element('titreInstallation');
+  const confirmation=element('confirmationInstallation');
+  const aideManuelle=element('aideInstallationManuelle');
+  const quitterInstallation=element('quitterInstallation');
+  const agent=navigator.userAgent;
+  const ios=/iPhone|iPad|iPod/.test(agent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const android=/Android/.test(agent);
+  const mac=/Macintosh/.test(agent);
+  const ouvrir=ios||android ? 'Touchez l’icône Mon Arbre sur votre écran d’accueil.'
+    : mac ? 'Ouvrez Mon Arbre depuis le Dock ou le dossier Applications.'
+    : /Windows/.test(agent) ? 'Ouvrez le menu Démarrer et cherchez « Mon Arbre ».'
+    : 'Cherchez « Mon Arbre » dans vos applications.';
+  let demandeInstallation=null;
+  element('ouvrirApplication').textContent=ouvrir+' Vous pourrez ensuite vous connecter.';
+  function installationTerminee(){
+    if(!etat.hidden)return;
+    demandeInstallation=null;
+    etat.hidden=false;
+    etat.textContent='Mon Arbre est installé. '+ouvrir+' Vous pourrez ensuite vous connecter.';
+    depuisAccueil.hidden=true;
+    element('applicationDejaInstallee').hidden=true;
+    if(!aide.open)etat.focus();
+  }
+  async function installer(){
+    if(demandeInstallation){
+      const demande=demandeInstallation;
+      demandeInstallation=null;
+      titreAide.textContent='Confirmez l’installation';
+      confirmation.hidden=false;
+      aideManuelle.hidden=true;
+      quitterInstallation.textContent='Retour';
+      aide.setAttribute('aria-describedby',confirmation.id);
+      aide.showModal();
+      try{
+        const {outcome}=await demande.prompt();
+        if(outcome==='accepted')installationTerminee();
+        aide.close();
+        if(outcome==='accepted')etat.focus();
+        return;
+      }catch{}
+    }
+    titreAide.textContent='Installer Mon Arbre';
+    confirmation.hidden=true;
+    aideManuelle.hidden=false;
+    quitterInstallation.textContent='Retour';
+    aide.removeAttribute('aria-describedby');
+    let etapes;
+    if(ios){
+      etapes=['Touchez le bouton Partager (le carré avec une flèche vers le haut).',
+        'Faites défiler le menu, puis touchez « Sur l’écran d’accueil » ou « Ajouter à l’écran d’accueil ». Si vous ne trouvez pas cette option, ouvrez ce lien dans Safari et recommencez.',
+        'Si « Ouvrir comme app web » apparaît, laissez cette option activée. Touchez « Ajouter ».',
+        'Sur votre écran d’accueil, touchez l’icône Mon Arbre pour vous connecter.'];
+    }else if(android){
+      etapes=['Touchez les trois points en haut à droite du navigateur.',
+        'Choisissez « Installer l’application » ou « Ajouter à l’écran d’accueil », puis confirmez.',
+        'Ouvrez l’icône Mon Arbre pour vous connecter. Si vous ne voyez pas l’option d’installation, ouvrez ce lien dans Chrome.'];
+    }else if(/Macintosh/.test(agent)&&!/(Chrome|Edg|Firefox)/.test(agent)){
+      etapes=['Dans Safari, ouvrez le menu « Fichier ».','Choisissez « Ajouter au Dock », puis cliquez sur « Ajouter ».',ouvrir];
+    }else{
+      etapes=['Dans Chrome ou Edge, ouvrez le menu des trois points en haut à droite.',
+        'Dans Chrome, cherchez « Caster, enregistrer et partager ». Dans Edge, cherchez « Applications ».',
+        'Choisissez « Installer », puis confirmez.',ouvrir];
+    }
+    element('etapesInstallation').replaceChildren(...etapes.map(texte=>{
+      const li=document.createElement('li');
+      li.textContent=texte;
+      return li;
+    }));
+    if(!aide.open)aide.showModal();
+    aide.scrollTop=0;
+  }
+  window.addEventListener('beforeinstallprompt',event=>{
+    event.preventDefault();
+    demandeInstallation=event;
+  });
+  window.addEventListener('appinstalled',installationTerminee);
+  aide.onkeydown=event=>event.stopPropagation();
+  depuisAccueil.onclick=installer;
+  element('iconeInstallation').src='/mon-arbre-192.png';
+  portail.hidden=false;
+  portail.querySelector('section').focus();
+})();
+</script>
+
 <script>
 /* Page en ligne : prendre seule la dernière version publiée, sans interrompre une lecture. */
 if(/^https?:$/.test(location.protocol))(()=>{
