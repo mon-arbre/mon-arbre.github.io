@@ -3176,17 +3176,40 @@ function draw(t,dt){
       const disponible=W-colonneOutils();
       if(!cote){
         x=disponible/2;y=Y(haut)-34
-      }else if(cote===2){
+      }else if(cote===2&&(legendeDessous()||H<=540||pistesVisibles)){
         x=disponible/2;y=Y(bas)+(legendeDessous()?94:44)
       }else{
         const sens=cote===1?1:-1;
+        // Prolonger l'axe du grand-parent jusqu'au bord de son rameau.
+        // Une branche voisine plus longue ne doit pas décaler la légende
+        // simplement parce qu'elle passe à la même hauteur.
+        const dx=branche.x-ME.x,dy=branche.y-ME.y;
+        const rayon=Math.hypot(dx,dy),ux=dx/rayon,uy=dy/rayon;
         if(legendeDessous()){
-          x=disponible/2+sens*disponible/4;y=Y(bas)+38
+          const ancre=ME.x+ux*(r.top*RING*k+20);
+          const milieu=disponible/2;
+          const marge=colonneOutils()?16:4;
+          x=milieu+sens*clamp(sens*(ancre-milieu),Math.min(w/2+4,milieu/2),milieu-w/2-marge);
+          y=Y(bas)+38
+        }else if(uy>.38&&H<=540){
+          // En paysage, les trois noms tiennent sur la même ligne sous le cercle.
+          x=disponible/2+sens*Math.min(disponible/3,Math.max(108,w+8));y=Y(bas)+44
+        }else if(uy>.38&&!pistesVisibles){
+          let distance=rayon;
+          const a=(w/2+6)/Math.abs(ux||1e-9),b=37/uy;
+          for(const p of P){
+            // Intervalle sur lequel le rectangle du texte couvrirait ce point.
+            const u=(p.x-ME.x)/(ux||1e-9),v=(p.y-ME.y)/uy;
+            const sortie=Math.min(u+a,v+b);
+            if(sortie>=Math.max(u-a,v-b))distance=Math.max(distance,sortie)
+          }
+          x=ME.x+ux*distance;y=ME.y+uy*distance
         }else{
           // Suivre le bord de la branche à la hauteur du texte.
-          let bord=sens*x;
-          for(const p of P)if(Math.abs(p.y-y)<44)bord=Math.max(bord,sens*p.x);
-          x=sens*(bord+w/2+18)
+          const direction=Math.sign(ux)||sens;
+          let bord=direction*x;
+          for(const p of P)if(Math.abs(p.y-y)<44)bord=Math.max(bord,direction*p.x);
+          x=direction*(bord+w/2+18)
         }
       }
     }
@@ -3509,7 +3532,8 @@ function sousTitreBranche(q,n,b){
   const {ancetres,recherches}=pistesBranche[q],mot=k=>k+(k>1?' pistes':' piste');
   if(pistesVisibles&&ancetres)return n+ancetres+' ancêtres, dont '+mot(ancetres);
   if(pistesVisibles&&recherches)return n+' ancêtres + '+mot(recherches);
-  return n+(n===1?' ancêtre':' ancêtres')+(W>=380&&n>10&&b<9e3?' depuis '+b:'')
+  const court=view===0&&H<=540&&q!==principale?.q;
+  return n+(n===1?' ancêtre':' ancêtres')+(!court&&W>=380&&n>10&&b<9e3?' depuis '+b:'')
 }
 /* Le plan temporaire inclut les pistes dans le calcul des emplacements.
    Seuls les nœuds de dessin sont ajoutés. P, les parents et les compteurs restent intacts. */
