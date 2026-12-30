@@ -1124,12 +1124,31 @@ body:has(#app.en-famille) #salut{display:none!important}
 }
 
 </style>
+<style>
+#app #modes #cloche{position:relative;display:grid;place-items:center;flex:none;width:38px;padding:0;color:#ffdfa3;min-height:36px}
+#pastille{position:absolute;top:0;right:0;background:#ffbc83;color:#18342b;font:bold 11px/17px sans-serif;min-width:17px;border-radius:20px;padding:0 3px}
+#journal{margin:auto;width:min(460px,94vw);max-height:88dvh;overflow:auto;background:#10362c;color:#f3f6ea;border:1px solid #547461;border-radius:20px;padding:20px;box-shadow:0 16px 70px #001c16aa;text-align:left;touch-action:pan-y}
+#journal::backdrop{background:#031610ad}
+#journal h2{margin:0 0 8px;font:400 27px/1.1 var(--serif)}
+#journal p{font-size:15px;line-height:1.45;margin:10px 0;color:#cbded3}
+#journal button{background:#22483c;border-radius:10px;color:inherit;font:inherit;font-size:14px;min-height:40px;height:auto;padding:9px 12px;white-space:normal}
+#journal button:hover,#journal button[aria-pressed=true],#journal #decouvrirActus{background:#ffdfa3;color:#12382d}
+#journal #fermerActus{float:right;font-size:22px;line-height:1;margin-left:8px}
+#journal .filtres{display:flex;flex-wrap:wrap;gap:5px;margin:14px 0}
+#journal .filtres button{padding:7px;font-size:13px}
+#journal .avis{display:block;width:100%;margin:7px 0;text-align:left;line-height:1.4;overflow-wrap:anywhere}
+#journal small{display:block;font-size:12px;opacity:.85;margin-bottom:4px}
+#journal .inedit{border-left:3px solid #ffbc83}
+#journal .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+</style>
 <div id="app">
+<dialog id="journal" aria-labelledby="titreActus"></dialog>
 <div id="modes" role="group" aria-label="Rubriques">
 <button id="e-arbre" aria-pressed="true"><svg aria-hidden="true" class="rub-icone" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="19" r="2"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><path d="M5 7v2q0 3 3 3h8q3 0 3-3V7M12 12v5"/></svg>Arbre</button>
 <button id="e-lieux" aria-pressed="false"><svg aria-hidden="true" class="rub-icone" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 10c0 5-7.5 12-7.5 12S4.5 15 4.5 10a7.5 7.5 0 1 1 15 0Z"/><circle cx="12" cy="10" r="2.6"/></svg>Lieux</button>
 <button id="e-histoires" aria-pressed="false"><svg aria-hidden="true" class="rub-icone" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6Q8 3 2 4.5v14Q8 17 12 20q4-3 10-1.5v-14Q16 3 12 6Zm0 0v14"/></svg>Histoires</button>
 <button id="e-famille" aria-pressed="false" aria-controls="famille"><svg aria-hidden="true" class="rub-icone" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7.5" r="3.5"/><path d="M2 20v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M16 4a3.5 3.5 0 0 1 0 7m2 3a5 5 0 0 1 4 5v1"/></svg>Famille</button>
+<button id="cloche" type="button" aria-haspopup="dialog" aria-label="Nouveautés" title="Nouveautés"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 10a7 7 0 0 1 14 0c0 5 2 6 2 7H3c0-1 2-2 2-7M10 20q2 3 4 0M12 2V1"/></svg><span id="pastille" hidden></span></button>
 <button id="depart" aria-haspopup="dialog" aria-label="Déconnexion" title="Déconnexion">
 <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5"/></svg>
 <span>Déconnexion</span></button>
@@ -1211,7 +1230,7 @@ body:has(#app.en-famille) #salut{display:none!important}
     document.getElementById('portailInstallation').hidden=true;
     try{sessionStorage.setItem('mon-arbre-application','1')}catch{}
     const script=document.createElement('script');
-    script.src='/arbre.js?v=6971ceb5ccfd9cab';
+    script.src='/arbre.js?v=beb68e71996a4370';
     script.onerror=()=>{
       const portail=document.getElementById('portailInstallation');
       const etat=document.getElementById('etatInstallation');
