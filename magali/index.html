@@ -686,7 +686,7 @@ html:not(.entree-prete) #accueil:not([open]) .centre>:not(.marque){visibility:hi
 <dialog id="invitation" aria-labelledby="titreInvitation" aria-describedby="texteInvitation">
 <h2 id="titreInvitation" tabindex="-1" autofocus>Un coup de main pour améliorer Mon Arbre ?</h2>
 <p id="texteInvitation">Votre nom sera mémorisé pour améliorer l’expérience.</p>
-<form method="dialog"><button value="non">Non merci</button><button value="oui">OK</button></form>
+<form method="dialog"><button value="oui">OK</button></form>
 </dialog>
 <main id="portailInstallation" hidden>
 <section tabindex="-1" aria-labelledby="titrePortailInstallation">
@@ -1041,7 +1041,7 @@ body:has(#app.en-famille) #salut{display:none!important}
     document.getElementById('portailInstallation').hidden=true;
     try{sessionStorage.setItem('mon-arbre-application','1')}catch{}
     const script=document.createElement('script');
-    script.src='/arbre.js?v=c8d4ea2bce87d1f9';
+    script.src='/arbre.js?v=97647ccc7ad9ad03';
     script.onerror=()=>{
       const portail=document.getElementById('portailInstallation');
       const etat=document.getElementById('etatInstallation');
