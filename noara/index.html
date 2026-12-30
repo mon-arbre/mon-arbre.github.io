@@ -1003,6 +1003,7 @@ body:has(#app.en-famille) #salut{display:none!important}
 #recit .recherche{margin-bottom:24px;gap:10px}
 #recit .recherche input{flex:2 1 240px;min-width:0}
 #recit .recherche select{flex:1 1 175px;min-width:0}
+#recit .recherche [data-cle=theme]{flex-basis:240px}
 #effacerFiltres{color:#ffe0a6;text-decoration:underline}
 #recit .livres{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:40px;align-content:start}
 #recit .selection{display:grid;grid-template-columns:minmax(0,46fr) minmax(0,54fr);gap:clamp(28px,4vw,70px);align-items:start}
@@ -1026,6 +1027,9 @@ body:has(#app.en-famille) #salut{display:none!important}
 #recit.article .barre,#recit.article .sommaire{background:#fcf7e9;color:#245343;border-color:#1d44342e}
 #recit.article .barre{margin-bottom:clamp(20px,4vh,42px)}
 #recit.article .barre button,#recit.article .theme,#recit.article summary,#recit.article a,#recit.article .trajet{color:#82471e}
+#recit .themes-article{display:flex;gap:6px 14px;flex-wrap:wrap}
+#recit .themes-article button{background:transparent;padding:6px 0;border:none;border-radius:0;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#82471e66}
+#recit .themes-article button:hover{text-decoration-color:currentColor}
 #recit.article .barre button:hover,#recit.article .chapitre:hover{background:#16483710}
 #recit.article h2{font-size:clamp(32px,3.1vw,46px);margin:10px 0 18px}
 #recit.article h3{font-weight:600;line-height:1.45}
@@ -1064,6 +1068,7 @@ body:has(#app.en-famille) #salut{display:none!important}
  #recit .recherche{gap:7px;margin-bottom:14px}
  #recit .recherche input{flex-basis:100%}
  #recit .recherche select{flex:1 1 40%;font-size:14px;padding:6px}
+ #recit .recherche [data-cle=theme]{flex:1 1 100%}
  #recit .une .titre-histoire{font-size:clamp(25px,7vw,32px);margin-block:9px}
  #recit .une .extrait{margin-top:12px;-webkit-line-clamp:3}
  #recit .une .theme{margin-top:20px}
@@ -1182,7 +1187,7 @@ body:has(#app.en-famille) #salut{display:none!important}
     document.getElementById('portailInstallation').hidden=true;
     try{sessionStorage.setItem('mon-arbre-application','1')}catch{}
     const script=document.createElement('script');
-    script.src='/arbre.js?v=d7e83e74134adcd7';
+    script.src='/arbre.js?v=61687197307cf769';
     script.onerror=()=>{
       const portail=document.getElementById('portailInstallation');
       const etat=document.getElementById('etatInstallation');
