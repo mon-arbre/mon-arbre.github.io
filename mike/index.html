@@ -1102,6 +1102,42 @@ body:has(#app.en-famille) #salut{display:none!important}
  #recit.article .prose{margin-top:10px}
  #recit.article .prose p{margin-block:12px}
 }
+/* Histoires : les mêmes rameaux restent accessibles dans le panneau sur téléphone. */
+#recit .arbre-recit{display:flex;flex-direction:column;justify-content:center;gap:14px;color:#f3f6ea;text-align:left;--rameau:#f3f6ea}
+#recit .legende-recit,#recit .cle-recit{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#recit .legende-recit{border-bottom:1px solid #a7cfba40;padding-bottom:13px;font-size:13px;color:#b1ccbf}
+#recit .legende-recit b{color:#f5ebd4;font:normal clamp(20px,1.8vw,28px)/1.2 Georgia,serif}
+#recit .rameaux-recit{display:grid;grid-template-columns:46% 54%;align-items:stretch}
+#recit .dessin-recit{position:relative;margin-right:5px}
+#recit .dessin-recit svg{position:absolute;inset:0;width:100%;height:100%;margin:0;max-height:none;overflow:visible;background:none;fill:none;stroke-width:2;stroke-linecap:round}
+#recit .dessin-recit path{vector-effect:non-scaling-stroke}
+#recit .dessin-recit i,#recit .cle-recit i{position:absolute;border-radius:50%;background:var(--rameau);width:5px;height:5px;transform:translate(-50%,-50%);box-shadow:0 0 0 1px #0e2c25}
+#recit .dessin-recit .cite,#recit .dessin-recit .origine,#recit .cle-recit i{width:11px;height:11px;border:1.6px solid #fff9e9}
+#recit .dessin-recit .origine{box-shadow:0 0 0 5px #f3f6ea28}
+#recit .dessin-recit .lateral,#recit .cle-recit .lateral{border-radius:1px;transform:translate(-50%,-50%) rotate(45deg)}
+#recit .noms-recit{display:grid;grid-template-rows:repeat(var(--lignes),1fr);align-content:center;min-width:0}
+#recit .noms-recit button{display:flex;align-items:flex-start;justify-content:center;flex-direction:column;text-align:left;min-width:0;width:100%;padding:5px 7px;line-height:1.18;font-weight:600;font-size:clamp(14px,1.1vw,18px);color:var(--rameau);min-height:clamp(45px,min(10vh,65vh / var(--lignes)),78px);overflow-wrap:anywhere}
+#recit .noms-recit button:hover,#recit .noms-recit button:focus-visible{background:#ffffff13;outline:1px solid var(--rameau);outline-offset:-1px}
+#recit .noms-recit small{font:400 12px/1.2 system-ui;margin:3px 0 0;color:#cedfd6}
+#recit .cle-recit{justify-content:flex-start;gap:8px 18px;font:12px/1.4 system-ui;color:#c3d6c9;border-top:1px solid #a7cfba40;padding-top:12px}
+#recit .cle-recit span{display:flex;align-items:center;gap:8px}
+#recit .cle-recit i{position:static;width:8px;height:8px;transform:none}
+#recit .cle-recit .lateral{transform:rotate(45deg)}
+#recit .cle-recit em{width:17px;border-top:2px dashed}
+@media(min-width:1000px){
+  #recit .arbre-recit{position:fixed;left:2.5vw;right:calc(min(64vw,760px,100vw - 464px) + 18px + 2.5vw);top:calc(80px + var(--haut));bottom:18px;overflow:auto;justify-content:safe center;padding:8px 10px 12px;scrollbar-color:#66897d transparent}
+  #recit .arbre-recit>*{flex-shrink:0}
+  .geo-story:has(.arbre-recit) #c{opacity:.13}
+}
+@media(max-width:999px){
+  #recit .arbre-recit{background:#0d2b24;margin:17px -5px 18px;border-radius:14px;padding:14px 12px;gap:8px}
+  #recit .rameaux-recit{grid-template-columns:38% 62%}
+  #recit .noms-recit button{min-height:45px;padding:5px;font-size:14px}
+  #recit .legende-recit b{font-size:18px}
+  #recit .legende-recit{font-size:12px;padding-bottom:9px}
+  #recit .cle-recit{gap:4px 12px;font-size:11px}
+}
+
 </style>
 <div id="app">
 <div id="modes" role="group" aria-label="Rubriques">
@@ -1187,7 +1223,7 @@ body:has(#app.en-famille) #salut{display:none!important}
     document.getElementById('portailInstallation').hidden=true;
     try{sessionStorage.setItem('mon-arbre-application','1')}catch{}
     const script=document.createElement('script');
-    script.src='/arbre.js?v=5606735ae82f0c73';
+    script.src='/arbre.js?v=44131ad1761a0a10';
     script.onerror=()=>{
       const portail=document.getElementById('portailInstallation');
       const etat=document.getElementById('etatInstallation');
