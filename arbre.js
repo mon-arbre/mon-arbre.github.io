@@ -990,7 +990,7 @@ function lieux(ouvert){
 }
 
 /* ---------- trois rubriques : l'arbre, les lieux (carte ou branches), les histoires ---------- */
-let rubrique='arbre',vueLieux='carte',lieuChoisi=null,trajetChoisi=null,listeCarte='grands';
+let rubrique='arbre',vueLieux='carte',lieuChoisi=null,trajetChoisi=null,listeCarte;
 const COMMUNES=new Map(),FONT='Figtree,system-ui',SERIF='"Young Serif",Georgia,serif';
 const communeDe=lieu=>{
   const l=DATA.lieux[lieu];if(!l)return null;
@@ -1000,7 +1000,7 @@ const communeDe=lieu=>{
   return c
 };
 for(const p of P){
-  if(p.d.vivant)continue;
+  if(lecteur!==origineArbre||p.d.vivant||!idsParente.has(p.id))continue;
   const c=[p.d.naissance,...(p.d.mariages||[]),p.d.deces].map(e=>communeDe(e?.lieu)).find(Boolean);
   if(!c)continue;
   c.points.push(p);if(!c.gens.has(p.id))c.gens.set(p.id,p)
@@ -1022,16 +1022,16 @@ const surCarte=c=>c.nom==='Afrique'?monde(-5,12.5):c.lon>-62&&c.lon<-60.6&&c.lat
 /* Trajets : les lieux successifs que les actes et relevés donnent à une même personne. Un fil relie deux lieux connus ;
    il ne dit ni la route suivie, ni la date exacte du départ. */
 const enfantsDe=new Map(),TRAJETS=[],FILS=[];
-for(const o of DATA.personnes)for(const r of [o.pere,o.mere])if(r){if(!enfantsDe.has(r))enfantsDe.set(r,[]);enfantsDe.get(r).push(o)}
-for(const d of DATA.personnes){
-  if(d.vivant)continue;
+const personnesCarte=DATA.personnes.filter(d=>!d.vivant&&idsParente.has(d.id));
+for(const o of personnesCarte)for(const r of [o.pere,o.mere])if(r){if(!enfantsDe.has(r))enfantsDe.set(r,[]);enfantsDe.get(r).push(o)}
+for(const d of personnesCarte){
   const p=ancetreParId.get(d.id),kin=!p&&KIN.find(k=>k.kin===d.id);
   if(!p&&!kin)continue;
   const etapes=[],ajoute=(e,quoi,rang)=>{const c=communeDe(e?.lieu);if(c)etapes.push({c,an:year(e)||0,date:e.date||'',quoi,rang,depart:e.depart,repere:e.repere,incertain:e.incertain,sansDate:e.sansDate})};
   const traces=DATA.etapes[d.id]||[];
   if(!traces.some(e=>e.rang===0&&!e.depart))ajoute(d.naissance,'Naissance',0);
   for(const m of d.mariages||[])ajoute(m,'Mariage',1);
-  for(const o of enfantsDe.get(d.id)||[])if(!o.vivant)ajoute(o.naissance,'Naissance de '+o.prenoms,1);
+  for(const o of enfantsDe.get(d.id)||[])ajoute(o.naissance,'Naissance de '+o.prenoms,1);
   if(!traces.some(e=>e.rang===2))ajoute(d.deces,'Décès',2);
   for(const e of traces)ajoute(e,e.quoi,e.rang);
   const mois='janvier février mars avril mai juin juillet août septembre octobre novembre décembre'.split(' ');
@@ -1080,6 +1080,7 @@ const DITS={vies:['Parcours de vie','Résidences, voyages, service militaire et 
   proche:['Déplacements locaux','La carte s’ouvre sur la zone la plus représentée. Choisissez un nom pour cadrer son parcours.'],communes:['','Là où les actes placent les ancêtres.']};
 const FILTRES=[['grands','Grands déplacements',['depart','contraint']],['vies','Parcours de vie',[]],['service','Parcours militaires',[]],['deces','Décès loin du lieu de naissance',['deces']],['proche','Déplacements locaux',['proche']],['communes','Toutes les communes',[]]]
   .map(([id,nom,g])=>({id,nom,g,titre:DITS[id][0],dit:DITS[id][1],liste:TRAJETS.filter(t=>id==='vies'?t.suite.length>2||DATA.etapes[t.d.id]||t.service||t.d.faits?.some(f=>f.type==='migration'):id==='service'?t.service:g.includes(t.genre))})).filter(f=>f.id==='communes'||f.liste.length);
+listeCarte=FILTRES[0].id;
 const filtre=()=>FILTRES.find(f=>f.id===listeCarte)||FILTRES.at(-1);
 /* deux époux qui font le même chemin gardent chacun leur fil */
 {const n=new Map();for(const f of FILS){const cle=[f.a.nom,f.b.nom].sort().join('|'),i=n.get(cle)||0;n.set(cle,i+1);f.pli=.16+.075*i}}
@@ -1396,7 +1397,7 @@ const courbe=(f,x1,y1,x2,y2)=>{
   return u=>[(1-u)**2*x1+2*(1-u)*u*mx+u*u*x2,(1-u)**2*y1+2*(1-u)*u*my+u*u*y2]
 };
 function dessineCarte(t=performance.now()){
-  if(cc.hidden||!vc)return;
+  if(cc.hidden||!vc||!toutes.length)return;
   if(tailleVue!==W+'x'+H){tailleVue=W+'x'+H;poseMedaillon();montrerLieux();cadreCarte();if(lieuChoisi||trajetChoisi)cadrerChoix()}
   const dt=Math.min(60,t-dernier);dernier=t;
   const r=Math.min(2,devicePixelRatio||1);
@@ -1801,7 +1802,14 @@ function montrerLieux(){
   afficherLots([]);
   etiqueteLecture();
   const lieux=rubrique==='lieux',carte=lieux&&vueLieux==='carte',choix=filtre(),trajets=carte&&choix.liste.length;
-  $('geoControls').hidden=!lieux;cc.hidden=!carte;$('temps').hidden=!trajets;$('filtre').hidden=!carte;$('filtre').value=choix.id;
+  $('lieuxVides').hidden=!lieux||!!toutes.length;
+  if(!toutes.length){
+    cc.hidden=!lieux;
+    for(const id of ['geoControls','filtre','temps','commune','explorer'])$(id).hidden=true;
+    if(lieux){cv.tabIndex=-1;cv.setAttribute('aria-hidden','true')}
+    rects();return
+  }
+  $('geoControls').hidden=!lieux||!communes.length;cc.hidden=!carte;$('temps').hidden=!trajets;$('filtre').hidden=!carte;$('filtre').value=choix.id;
   $('libreFiltre').textContent=choix.nom+' · '+(choix.id==='communes'?communes.length:choix.liste.length);
   $('v-carte').setAttribute('aria-pressed',carte);$('v-branches').setAttribute('aria-pressed',!carte);
   if(lieux){cv.tabIndex=carte?-1:0;cv.setAttribute('aria-hidden',String(carte))}
@@ -1838,6 +1846,7 @@ function montrerLieux(){
 const lien=(t,sous)=>'<button data-t="'+TRAJETS.indexOf(t)+'">'+esc(t.nom)+'<small>'+esc(sous)+'</small></button>';
 const route=t=>t.suite.map(({c,sansDate})=>nomLieu(c)+(sansDate?' (date inconnue)':'')+(c.nom==='Afrique'?' (lieu exact inconnu)':'')).join(' → ');
 function legende(){
+  if(lecteur!==origineArbre)return '';
   return '<div class="legende">Couleurs des branches<br>'+REG.map(r=>'<span style="--couleur:'+r.c+'">'+esc(r.n)+'</span>').join('')+'</div>'
 }
 const ligneParcours=t=>'<button data-t="'+TRAJETS.indexOf(t)+'" style="--b:'+t.col+'"><em>'+t.quand+'</em><i></i>'+esc(t.nom)+'<small>'+esc(route(t))+(t.ok===2?'':t.ok?' · à confirmer':' · hypothèse')+'</small></button>';
@@ -1858,7 +1867,7 @@ function ficheLieu(c){
 function ficheTrajet(t){
   const histoire=catalogue.find(c=>c.participants.includes(t.d.id))?.i??-1;
   const faits=(t.d.faits||[]).filter(f=>['migration','statut_historique'].includes(f.type));
-  return '<h2>'+esc(t.nom)+'</h2><small>'+(t.genre==='contraint'&&t.suite[0].c.nom==='Afrique'?'Naissance en Afrique':(t.genre==='contraint'&&t.ok<2?(t.ok?'Déplacement en esclavage à confirmer':'Hypothèse de déplacement en esclavage'):GENRES[t.genre]))+'<br>'+(t.p?'Ancêtre direct':'Fratrie')+((t.p||P[t.kin.i]).g>=2?' · Branche '+esc(REG[(t.p||P[t.kin.i]).q].n):'')+(t.ok===2?'':t.ok?' · à confirmer':' · hypothèse')+'</small>'+
+  return '<h2>'+esc(t.nom)+'</h2><small>'+(t.genre==='contraint'&&t.suite[0].c.nom==='Afrique'?'Naissance en Afrique':(t.genre==='contraint'&&t.ok<2?(t.ok?'Déplacement en esclavage à confirmer':'Hypothèse de déplacement en esclavage'):GENRES[t.genre]))+'<br>'+(t.d===lecteur?'Profil sélectionné':lecteur===origineArbre&&t.p?'Ancêtre direct':'Parenté')+(lecteur===origineArbre&&(t.p||P[t.kin.i]).g>=2?' · Branche '+esc(REG[(t.p||P[t.kin.i]).q].n):'')+(t.ok===2?'':t.ok?' · à confirmer':' · hypothèse')+'</small>'+
     '<ol>'+t.etapes.map((e,j)=>{const neuf=!j||e.c!==t.etapes[j-1].c;
       return '<li class="'+(neuf?'neuf':'')+'">'+(neuf?'<b>'+esc(nomLieu(e.c))+(e.c.nom==='Afrique'?', lieu exact inconnu':'')+'</b>':'')+'<span>'+esc(e.quoi)+(e.date?' · '+esc(e.date):'')+'</span></li>'}).join('')+'</ol>'+
     (t.d.id==='mohammed'?'<p><b>Tunis · date inconnue</b><br>La famille évoque un séjour à Tunis. Sa place dans le parcours reste inconnue.</p>':'')+

@@ -167,6 +167,7 @@ nav button{padding:0 6px;font-size:12px}
 #modes [aria-pressed=true]{background:var(--ink);color:#11352a}
 #fratries{background:#092019;border:1px solid #547461;padding:0 14px;border-radius:12px}
 #fratries[aria-pressed=true]{background:var(--ink);color:#11352a}
+#lieuxVides{position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);z-index:3;width:min(26em,85%);margin:0;text-align:center;line-height:1.55;color:#f3f6ea}
 #carte{position:absolute;inset:0;width:100%;height:100%;z-index:1;background:#0d2b24;touch-action:none;cursor:grab}
 #commune{position:absolute;z-index:4;right:12px;top:136px;width:min(300px,100% - 24px);max-height:calc(100% - 136px - var(--bottom) - 130px);overflow:auto;background:#09231cf5;border:1px solid #345a4b;border-radius:14px;padding:12px}
 #commune h2{margin:0 40px 2px 0;font:400 22px/1.2 var(--serif)}
@@ -1172,6 +1173,7 @@ body:has(#app.en-famille) #salut{display:none!important}
 </section>
 
 <div id="geoControls" hidden><div><button id="v-carte" aria-pressed="true">Carte</button><button id="v-branches" aria-pressed="false">Par branche</button></div></div><select id="filtre" hidden aria-label="Parcours affichés"></select><span id="libreFiltre" aria-hidden="true"></span>
+<p id="lieuxVides" role="status" hidden>Aucun lieu à afficher pour votre parenté.</p>
 <canvas id="carte" hidden role="img" aria-label="Carte des communes de la famille"></canvas>
 <div id="temps" hidden><button id="rejouer" aria-label="Rejouer les parcours dans le temps">▶ Rejouer</button><input id="an" type="range" aria-label="Année"><span id="annee">Toutes dates</span><span id="instant" role="status"></span></div>
 <button id="explorer" hidden aria-controls="commune"></button>
@@ -1230,7 +1232,7 @@ body:has(#app.en-famille) #salut{display:none!important}
     document.getElementById('portailInstallation').hidden=true;
     try{sessionStorage.setItem('mon-arbre-application','1')}catch{}
     const script=document.createElement('script');
-    script.src='/arbre.js?v=beb68e71996a4370';
+    script.src='/arbre.js?v=7e251941ce0aa350';
     script.onerror=()=>{
       const portail=document.getElementById('portailInstallation');
       const etat=document.getElementById('etatInstallation');
