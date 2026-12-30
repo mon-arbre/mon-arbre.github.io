@@ -974,6 +974,118 @@ body:has(#app.en-famille) #salut{display:none!important}
 @media(max-width:760px) and (min-height:551px){
  #app:not(.playing) #card header h2{touch-action:none;max-height:none;overflow:visible}
 }
+/* Bibliothèque et lecture */
+#e-histoires.inedit{position:relative}
+#e-histoires.inedit[aria-pressed=false]:before{content:"";position:absolute;top:6px;right:5px;width:6px;height:6px;background:#ffce81;border-radius:50%}
+#card button.conseil{display:block;width:100%;height:auto;margin:12px 0;padding:12px 15px;text-align:left;background:#174639;color:#fff9e9;font:17px/1.35 var(--serif)}
+#card button.conseil small{display:block;color:#ffdd9e;font:600 13px/1.5 Figtree,system-ui;margin-bottom:3px}
+#card button.conseil:hover{background:#215d49}
+#recit:focus{outline:none}
+#app.geo #recit:not(.article){inset:calc(76px + env(safe-area-inset-top,0px)) 0 0;width:auto;max-height:none;background:var(--bg);border:none;border-radius:0;padding:0 clamp(16px,5vw,110px) 48px}
+.geo-story:has(#recit:not(.article)) #c{visibility:hidden}
+.bibliotheque{max-width:1180px;margin:auto}
+#recit .decouverte{margin:0 0 18px;gap:12px}
+#recit .decouverte h2{margin:0 0 6px;font-size:clamp(32px,3.8vw,52px)}
+#recit #bilan{color:#abd2c2;font-size:15px;padding:0}
+#recit .decouverte #surprise{background:transparent;color:#ffe1a3;border:1px solid #aa9566}
+#recit .decouverte #surprise:hover{background:#fff2cd17}
+#recit .recherche{margin-bottom:24px;gap:10px}
+#recit .recherche input{flex:2 1 240px;min-width:0}
+#recit .recherche select{flex:1 1 175px;min-width:0}
+#effacerFiltres{color:#ffe0a6;text-decoration:underline}
+#recit .livres{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:40px;align-content:start}
+#recit .selection{display:grid;grid-template-columns:minmax(0,46fr) minmax(0,54fr);gap:clamp(28px,4vw,70px);align-items:start}
+#recit .selection .livres{grid-template-columns:1fr}
+#recit .theme{display:block;text-transform:uppercase;letter-spacing:.13em;font:600 12px/1.4 Figtree,system-ui;color:#edcc8f}
+#recit .theme .lu{margin-left:10px;letter-spacing:normal;text-transform:none}
+#recit .chapitre:not(.une){padding:19px 30px 19px 4px;line-height:1.28}
+#recit .chapitre:not(.une):after{content:"→";top:calc(50% - 14px);right:6px;font:22px Georgia}
+#recit .titre-histoire{display:block;font-size:clamp(21px,1.8vw,26px);margin:5px 0 7px;text-wrap:pretty}
+#recit .chapitre.une{background:#fbf0d7;color:#12382d;overflow:hidden;padding:0;border:0;border-radius:18px;box-shadow:0 12px 38px #031b1426}
+#recit .chapitre.une:after{display:none}
+#recit .une>:not(svg){margin-inline:clamp(22px,3vw,42px)}
+#recit .une .theme{color:#90532a;margin-top:clamp(26px,3vw,38px)}
+#recit .une .titre-histoire{font-size:clamp(30px,3vw,44px);line-height:1.13;margin-block:14px;text-wrap:balance}
+#recit .une small,#recit .une small+small{color:#435c52;line-height:1.36}
+#recit .une .extrait{color:#294538;font-size:clamp(17px,1.4vw,20px);line-height:1.5;margin-top:20px;-webkit-line-clamp:4}
+#recit .ouvrir-recit{display:inline-block;background:#174639;color:#fff8e6;font:600 16px Figtree,system-ui;border-radius:10px;padding:12px 18px;margin-block:20px 0}
+#recit .une:hover .ouvrir-recit{background:#28604d}
+#recit .gravure{margin:0;max-height:142px;border-radius:0;background:none;pointer-events:none}
+#recit.article{background:#fcf7e9;color:#18392f;border:none;scrollbar-color:#91aa96 transparent;--ink:#143e32;--or:#874a21}
+#recit.article .barre,#recit.article .sommaire{background:#fcf7e9;color:#245343;border-color:#1d44342e}
+#recit.article .barre{margin-bottom:clamp(20px,4vh,42px)}
+#recit.article .barre button,#recit.article .theme,#recit.article summary,#recit.article a,#recit.article .trajet{color:#82471e}
+#recit.article .barre button:hover,#recit.article .chapitre:hover{background:#16483710}
+#recit.article h2{font-size:clamp(32px,3.1vw,46px);margin:10px 0 18px}
+#recit.article h3{font-weight:600;line-height:1.45}
+#recit.article small,#recit.article details,#recit.article .lu,#recit.article .chapitre small+small{color:#456452}
+#recit.article :focus-visible,#recit .une:focus-visible{outline:3px solid #97532a;outline-offset:-4px}
+#recit.article>small{font-size:16px;margin-top:3px}
+#recit.article .prose{border-top:1px solid #b1bca9;margin:22px 0;padding-top:1px}
+#recit.article .prose p{font-family:Georgia,serif;font-size:calc(var(--taille) + 1px);line-height:1.65;color:#233c32}
+#recit.article .prose p:first-child{color:#153e32;font-size:calc(var(--taille) + 3px);line-height:1.55}
+#recit.article .prose p:first-child:first-letter{float:left;font:2.9em/.94 var(--serif);margin:.04em .1em 0 0;color:#97532a}
+#recit.article details{border-top:1px solid #c9cfc1;padding-block:4px}
+#recit.article details summary{font-weight:600;min-height:44px}
+#recit.article details p,#recit.article details p:first-of-type{font:16px/1.55 Figtree,system-ui;color:#214638}
+#recit.article .ouvrirActe{color:#194a3a;background:#e1e9db;margin:4px 0}
+#recit.article .actions button,#recit.article .suite{color:#fff8e6}
+#recit.article .chapitre{border-color:#b1bca9}
+#recit.article .chapitre:after{color:#215445}
+#recit.article .prise:before{background:#82948a}
+@media(min-width:1000px) and (min-height:960px){
+ #recit .une{position:sticky;top:12px}
+}
+@media(min-width:1000px){
+ #recit.article{width:min(64%,760px,100% - 464px)}
+}
+@media(max-width:999px){
+ #recit.article{left:10px;right:10px;width:auto;top:calc(74px + env(safe-area-inset-top,0px));bottom:10px;max-height:none;padding-inline:clamp(22px,7vw,72px)}
+ .geo-story #c{visibility:hidden}
+}
+@media(max-width:760px){
+ #app.geo #recit:not(.article){padding:2px 16px 30px}
+ #recit .selection,#recit .livres{display:block}
+ #recit .decouverte{gap:6px;margin:6px 0 12px}
+ #recit .decouverte h2{font-size:clamp(24px,6.6vw,32px)}
+ #recit .decouverte #surprise{font-size:14px;padding:4px 9px}
+ #recit #bilan{font-size:14px}
+ #recit .recherche{gap:7px;margin-bottom:14px}
+ #recit .recherche input{flex-basis:100%}
+ #recit .recherche select{flex:1 1 40%;font-size:14px;padding:6px}
+ #recit .une .titre-histoire{font-size:clamp(25px,7vw,32px);margin-block:9px}
+ #recit .une .extrait{margin-top:12px;-webkit-line-clamp:3}
+ #recit .une .theme{margin-top:20px}
+ #recit .ouvrir-recit{margin-top:14px}
+ #recit .chapitre.une{margin-bottom:18px}
+ #recit.article{padding-inline:18px}
+ #recit.article h2{font-size:clamp(26px,7vw,33px)}
+ #recit.article h3{font-size:17px}
+ #recit.article .barre{margin-bottom:18px}
+ #recit.article .prose{margin-top:15px}
+ #recit.article .prose p{font-size:var(--taille)}
+ #recit.article .prose p:first-child{font-size:calc(var(--taille) + 1px)}
+}
+@media(max-width:760px) and (min-height:551px){
+ #app.geo #recit:not(.article){top:calc(12px + var(--haut-tel));bottom:var(--socle)}
+ #e-histoires.inedit[aria-pressed=false]:before{right:calc(50% - 20px);top:9px}
+}
+@media(max-width:560px){
+ #recit .decouverte{display:grid;grid-template-columns:1fr auto}
+ #recit .decouverte>div{display:contents}
+ #recit .decouverte h2{grid-column:1/-1;margin:0;font-size:clamp(26px,7.3vw,34px)}
+ #recit .decouverte #surprise{border:0;min-height:40px;padding:0 2px}
+}
+@media(max-width:370px){
+ #recit .recherche select{flex-basis:100%}
+ #recit .decouverte #surprise,#recit #bilan{font-size:13px}
+}
+@media(max-height:550px){
+ #recit.article .barre{margin-bottom:10px;padding-block:0}
+ #recit.article h2{font-size:26px;margin-block:6px}
+ #recit.article .prose{margin-top:10px}
+ #recit.article .prose p{margin-block:12px}
+}
 </style>
 <div id="app">
 <div id="modes" role="group" aria-label="Rubriques">
@@ -1059,7 +1171,7 @@ body:has(#app.en-famille) #salut{display:none!important}
     document.getElementById('portailInstallation').hidden=true;
     try{sessionStorage.setItem('mon-arbre-application','1')}catch{}
     const script=document.createElement('script');
-    script.src='/arbre.js?v=caae16e4fc3ef7d6';
+    script.src='/arbre.js?v=370337624d86fe2e';
     script.onerror=()=>{
       const portail=document.getElementById('portailInstallation');
       const etat=document.getElementById('etatInstallation');
