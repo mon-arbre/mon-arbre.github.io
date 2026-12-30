@@ -650,6 +650,13 @@ html:not(.entree-prete) #accueil:not([open]) .centre>:not(.marque){visibility:hi
 @keyframes poser{0%,100%{opacity:0}15%,80%{opacity:1}}
 @media(max-width:760px){#salut{bottom:24%}#revelation{font-size:clamp(34px,13vw,64px)}}
 @media(prefers-reduced-motion:reduce){#salut{animation:none}}
+#bienvenue{position:fixed;z-index:20;bottom:max(15%,92px);left:50%;transform:translateX(-50%);width:min(390px,calc(100vw - 28px));padding:16px 40px 16px 20px;background:#0b2b24fa;color:#e0ede4;border:1px solid #d5b97c70;border-radius:14px;box-shadow:0 10px 32px #05181355;font:15px/1.45 system-ui;text-wrap:pretty;pointer-events:none}
+#bienvenue strong{display:block;color:#ffdfaa;font:normal 24px/1.15 Georgia,serif;margin-bottom:6px}
+#bienvenue button{position:absolute;top:2px;right:2px;width:42px;height:42px;background:none;border:0;color:#e0ede4;font:24px/1 system-ui;pointer-events:auto}
+#bienvenue button:focus-visible{outline:2px solid #ffdfaa;outline-offset:-5px}
+@media(min-width:761px){#bienvenue{left:16px;bottom:18px;transform:none;width:min(365px,calc(50vw - 110px))}}
+@media(max-width:760px){#bienvenue{bottom:calc(124px + env(safe-area-inset-bottom));padding:12px 40px 12px 15px;font-size:14px}#bienvenue strong{font-size:clamp(18px,5.75vw,23px)}}
+@media(max-height:480px){#bienvenue{padding:10px 38px 10px 14px;font-size:14px}#bienvenue strong{font-size:20px}}
 
 #accueil::backdrop{backdrop-filter:none;background:transparent}
 
@@ -731,6 +738,10 @@ html:not(.entree-prete) #accueil:not([open]) .centre>:not(.marque){visibility:hi
 <button id="libre">Explorer librement</button>
 </div></dialog>
 <div id="salut" hidden role="status"></div>
+<aside id="bienvenue" hidden aria-label="Bienvenue dans Mon Arbre">
+<div role="status"><strong>Bienvenue dans Mon Arbre</strong>Choisissez un nom pour ouvrir sa fiche. Retrouvez les récits de famille dans « Histoires ».</div>
+<button type="button" aria-label="Fermer le message de bienvenue">×</button>
+</aside>
 <style>
 #famille{position:absolute;inset:0;background:var(--bg);z-index:1}
 #app.en-famille>:not(#famille,#modes,#card,dialog){visibility:hidden!important;pointer-events:none}
@@ -1171,7 +1182,7 @@ body:has(#app.en-famille) #salut{display:none!important}
     document.getElementById('portailInstallation').hidden=true;
     try{sessionStorage.setItem('mon-arbre-application','1')}catch{}
     const script=document.createElement('script');
-    script.src='/arbre.js?v=370337624d86fe2e';
+    script.src='/arbre.js?v=a48710876bbdd3a0';
     script.onerror=()=>{
       const portail=document.getElementById('portailInstallation');
       const etat=document.getElementById('etatInstallation');
