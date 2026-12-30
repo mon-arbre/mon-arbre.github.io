@@ -4933,15 +4933,42 @@ function proposerPartage(){
   if(!partagePossible||!choisi?.vivant||demande.libre||invitation.open||retirerId)return;
   const profil=vivants.find(o=>o.famille===familleActive&&o.d.id===choisi.id);
   if(!profil)return;
+  if(accordDejaDonne(profil)){
+    retenirProfil(profil);
+    commencerVisite();
+    return
+  }
   invitation.returnValue='';
   invitation.onkeydown=e=>e.stopPropagation();
   invitation.onclose=()=>{
     invitation.onclose=null;
     if(arret.signal.aborted||invitation.returnValue!=='oui'||retirerId)return;
+    memoriserAccord(profil,true);
     retenirProfil(profil);
     commencerVisite()
   };
   invitation.showModal()
+}
+const cleAccords='mon-arbre-accords-v1';
+function accordsMemorises(){
+  try{
+    const accords=JSON.parse(localStorage.getItem(cleAccords)||'[]');
+    return Array.isArray(accords)?accords:[]
+  }catch{return []}
+}
+function accordDejaDonne(profil){
+  if(accordsMemorises().includes(profil.repere))return true;
+  try{
+    const ancien=localStorage.getItem(cleEssai);
+    return ancien===profil.nom&&vivants.filter(o=>o.nom===ancien).length===1
+  }catch{return false}
+}
+function memoriserAccord(profil,accord){
+  try{
+    const accords=new Set(accordsMemorises());
+    if(accord)accords.add(profil.repere);else accords.delete(profil.repere);
+    localStorage.setItem(cleAccords,JSON.stringify([...accords]))
+  }catch{}
 }
 function commencerVisite(){
   imageActe.addEventListener('load',()=>{if(lecteurActe.open)noterVisite('Acte',imageActe.dataset.titre)});
@@ -4970,6 +4997,8 @@ function commencerVisite(){
 if($('effacerVisite'))$('effacerVisite').onclick=async()=>{
   if(!retirerId)return;
   visite=null;
+  const profil=vivants.find(o=>o.famille===familleActive&&o.d.id===choisi?.id);
+  if(profil)memoriserAccord(profil,false);
   $('memo').checked=false;
   retenirProfil(null);
   $('depart').classList.remove('actif');
