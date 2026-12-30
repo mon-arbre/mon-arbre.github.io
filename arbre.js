@@ -12,7 +12,7 @@ const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Le pincement arrive en pixels avec Ctrl dans Chromium, en échelle cumulée
 // avec les événements gesture de Safari. Ne pas lisser un geste déjà continu.
 function gestesZoom(zone,zoom,glisser,signal){
-  let echelle=0,dernier=-Infinity,defilement=false;
+  let echelle=0;
   const position=e=>{
     const r=zone.getBoundingClientRect();
     return [e.clientX-r.left,e.clientY-r.top]
@@ -26,12 +26,12 @@ function gestesZoom(zone,zoom,glisser,signal){
     }
     if(!glisser)return;
     e.preventDefault();
-    // WheelEvent n'identifie pas le périphérique. Conserver le même geste
-    // pendant une rafale, y compris les derniers pixels d'inertie.
-    if(mode||e.timeStamp-dernier>160)defilement=!mode&&(dx!==0||!dy||dy%100!==0&&dy%120!==0);
-    dernier=mode?-Infinity:e.timeStamp;
-    if(defilement){glisser(-dx,-dy);return}
-    if(dy)zoom(Math.exp(-clamp(dy*(mode===1?30:mode===2?100:1),-120,120)*.0022),...position(e),true)
+    // Deux doigts en avant/arrière pour zoomer, Maj pour déplacer librement.
+    if(!mode&&(e.shiftKey||Math.abs(dx)>Math.abs(dy))){
+      glisser(-dx,e.shiftKey?-dy:0);return
+    }
+    const cran=mode!==0||(!dx&&(dy%100===0||dy%120===0));
+    if(dy)zoom(Math.exp(-clamp(dy*(mode===1?30:mode===2?100:1),-120,120)*.0022),...position(e),cran)
   },{passive:false,signal});
   zone.addEventListener('gesturestart',e=>{e.preventDefault();echelle=e.scale||1},{passive:false,signal});
   zone.addEventListener('gesturechange',e=>{
