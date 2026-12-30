@@ -326,7 +326,17 @@ const goTo=(t,ms=1500)=>{vel=[0,0];fly=null;if(still||!ms){cam={...t};return}
     at=e=>{const z=r*e*s+r0,u=w0/(r*r*d)*(Math.cosh(r0)*Math.tanh(z)-Math.sinh(r0));return{x:c.x+u*dx,y:c.y+u*dy,k:W/(w0*Math.cosh(r0)/Math.cosh(z))}}}
   fly={at,t0:performance.now(),ms}};
 let viseur=null;
-const zoomAt=(f,x=W/2,y=H/2)=>{fly=null;moved=true;const k=clamp(cam.k*f,kfit*.6,Math.max(4,kfit*60)),wx=cam.x+(x-W/2)/cam.k,wy=cam.y+(y-H/2)/cam.k;cam={x:wx-(x-W/2)/k,y:wy-(y-H/2)/k,k}};
+// Une transition interrompue peut laisser la caméra hors des limites de
+// la nouvelle vue. Partir de l'échelle affichée sans déplacer le pointeur.
+let zoomInterrompu=null;
+function echelleArbre(f){
+  const min=kfit*.6,max=Math.max(4,kfit*60);
+  if(cam.k>=min&&cam.k<=max)zoomInterrompu=null;
+  else if(!zoomInterrompu||zoomInterrompu.vue!==view||zoomInterrompu.fit!==kfit)
+    zoomInterrompu={vue:view,fit:kfit,min:Math.min(min,cam.k*.6),max:Math.max(max,cam.k*1.6)};
+  return clamp(cam.k*f,zoomInterrompu?.min??min,zoomInterrompu?.max??max)
+}
+const zoomAt=(f,x=W/2,y=H/2)=>{fly=null;moved=true;const k=echelleArbre(f),wx=cam.x+(x-W/2)/cam.k,wy=cam.y+(y-H/2)/cam.k;cam={x:wx-(x-W/2)/k,y:wy-(y-H/2)/k,k}};
 const show=v=>{if(pistesVisibles)debutTraits=performance.now()+(still?0:MORPH_MS);hov=null;vel=[0,0];moved=false;if(v==view&&morph==1){goTo(fit(v));return}
   dureeVue=MORPH_MS;from.set(cur);wf=[...wt];view=v;try{localStorage.forme=v}catch{}morph=still?1:0;mt=performance.now();kfit=fit(v).k;moved=false;
   if(still){cur.set(L[v]);wt=only(v)}
@@ -4243,7 +4253,7 @@ gestesZoom(cv,(f,x,y)=>{gesteArbre();zoomAt(f,x,y)},(dx,dy)=>{gesteArbre();pan(d
 cv.onkeydown=e=>{if(tour)return;const s=70/cam.k,m={ArrowLeft:[-s,0],ArrowRight:[s,0],ArrowUp:[0,-s],ArrowDown:[0,s]}[e.key];if(m){pan(-m[0]*cam.k,-m[1]*cam.k);moved=true;fly=null}else if(e.key=='+'||e.key=='=')zoomAt(1.4);else if(e.key=='-')zoomAt(1/1.4);else if(e.key=='0')goTo(fit(view));else if(e.key=='Escape')choose(null);else return;e.preventDefault()};
 mm.onclick=e=>{if(!mm.s)return;const r=mm.getBoundingClientRect(),[s,x,y]=mm.s;goTo({x:(e.clientX-r.left-x)/s,y:(e.clientY-r.top-y)/s,k:Math.max(cam.k,kfit*3)},900)};
 /* Les boutons de zoom ne mènent jamais dans le vide : sans personne près du centre, ils vont à la plus proche. */
-const step=f=>{let{x,y}=cam;const k=clamp(cam.k*f,kfit*.6,Math.max(4,kfit*60));
+const step=f=>{let{x,y}=cam;const k=echelleArbre(f);
   if(f>1){let q,m=Infinity;for(const p of P){const d=Math.hypot(cur[p.i*S]-x,cur[p.i*S+1]-y);if(d<m){m=d;q=p}}
     if(m*k>Math.min(W,H)*.25){x=cur[q.i*S];y=cur[q.i*S+1]}}
   goTo({x,y,k},450);moved=true};
