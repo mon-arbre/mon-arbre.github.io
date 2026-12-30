@@ -8,6 +8,37 @@ function observer(action){const o=new ResizeObserver(action);observateurs.push(o
 const $=i=>document.getElementById(i),TAU=Math.PI*2,clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,mix=(a,b,t)=>a+(b-a)*t;
 const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Le pincement arrive en pixels avec Ctrl dans Chromium, en échelle cumulée
+// avec les événements gesture de Safari. Ne pas lisser un geste déjà continu.
+function gestesZoom(zone,zoom,glisser,signal){
+  let echelle=0,dernier=-Infinity,defilement=false;
+  const position=e=>{
+    const r=zone.getBoundingClientRect();
+    return [e.clientX-r.left,e.clientY-r.top]
+  };
+  zone.addEventListener('wheel',e=>{
+    const mode=e.deltaMode,dy=e.deltaY,dx=e.deltaX;
+    if(e.ctrlKey||e.metaKey){
+      e.preventDefault();
+      if(!echelle&&dy)zoom(Math.exp(-clamp(dy*(mode?16:1),-70,70)*.01),...position(e),false);
+      return
+    }
+    if(!glisser)return;
+    e.preventDefault();
+    // WheelEvent n'identifie pas le périphérique. Conserver le même geste
+    // pendant une rafale, y compris les derniers pixels d'inertie.
+    if(mode||e.timeStamp-dernier>160)defilement=!mode&&(dx!==0||!dy||dy%100!==0&&dy%120!==0);
+    dernier=mode?-Infinity:e.timeStamp;
+    if(defilement){glisser(-dx,-dy);return}
+    if(dy)zoom(Math.exp(-clamp(dy*(mode===1?30:mode===2?100:1),-120,120)*.0022),...position(e),true)
+  },{passive:false,signal});
+  zone.addEventListener('gesturestart',e=>{e.preventDefault();echelle=e.scale||1},{passive:false,signal});
+  zone.addEventListener('gesturechange',e=>{
+    e.preventDefault();
+    if(echelle&&e.scale>0){zoom(e.scale/echelle,...position(e),false);echelle=e.scale}
+  },{passive:false,signal});
+  zone.addEventListener('gestureend',()=>{echelle=0},{signal})
+}
 const pick=a=>a[Math.random()*a.length|0],esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 
 /* ---------- la famille : une place par identifiant, tous les liens de filiation ---------- */
@@ -411,17 +442,22 @@ let reprise=null;
 const normaliseRecherche=s=>norm(s).replace(/[’‘ʼ]/g,"'");
 const catalogue=DATA.recits.map(([id,titre,lieu,noms,texte],i)=>{
   const contenu=normaliseRecherche([titre,lieu,noms,...texte].join(' '));
-  return {i,id,contenu,branches:[...new Set(P.filter(p=>p.id===id&&p.g>=2).map(p=>p.q))]}
-});
+  const p=ancetreParId.get(id);
+  return {i,id,contenu,direct:!!p,branches:p?.g>=2?[p.q]:[]}
+}).sort((a,b)=>Number(b.direct)-Number(a.direct));
 function entree(i,une=false){
   const [,titre,lieu,noms,texte]=DATA.recits[i];
   return '<button class="chapitre'+(une?' une':'')+'" data-index="'+i+'">'+esc(titre)+'<small>'+esc(noms)+'</small><small>'+esc(lieu)+'</small>'+
+    (lus.has(i)?'<span class="lu">Déjà lu</span>':'')+
     (une?'<span class="extrait">'+esc(texte[0])+'</span>':'')+'</button>'
 }
-function resultatsRecits(){
+function recitsFiltres(){
   const {q,branche}=indexRecits,mots=normaliseRecherche(q).trim().split(/\s+/);
-  const items=catalogue.filter(r=>(!branche||r.branches.includes(+branche))&&mots.every(m=>r.contenu.includes(m)));
-  const libre=!q&&!branche;
+  return catalogue.filter(r=>(!branche||r.branches.includes(+branche))&&mots.every(m=>r.contenu.includes(m)))
+}
+function resultatsRecits(){
+  const items=recitsFiltres(),libre=!indexRecits.q&&!indexRecits.branche;
+  $('surprise').hidden=!items.some(r=>!lus.has(r.i));
   $('bilan').textContent=items.length?items.length+(items.length>1?' histoires':' histoire'):'Aucun récit trouvé';
   $('resultats').innerHTML=items.map((r,j)=>entree(r.i,libre&&!j)).join('')||'<button class="suite" data-reset>Effacer les filtres</button>'
 }
@@ -431,7 +467,7 @@ function sommaireRecits(panneau){
   panneau.innerHTML='<div class="rubrique">Sommaire</div><h2>Histoires de famille</h2>'+
     (catalogue.length>5?'<div class="recherche"><input type="search" data-cle="q" value="'+esc(indexRecits.q)+'" aria-label="Rechercher dans les histoires" placeholder="Nom, lieu ou mot du récit">'+
       filtre('branche','Toutes les branches',REG.map((r,i)=>[i,r.n]).filter(([i])=>catalogue.some(c=>c.branches.includes(i))))+'</div>':'')+
-    '<div id="bilan" role="status"></div><div id="resultats"></div>';
+    '<div class="decouverte"><div id="bilan" role="status"></div><button id="surprise">Découvrir une histoire</button></div><div id="resultats"></div>';
   resultatsRecits()
 }
 $('recit').oninput=e=>{
@@ -439,11 +475,13 @@ $('recit').oninput=e=>{
   indexRecits[cle]=e.target.value;indexRecits.y=0;indexRecits.dernier=-1;resultatsRecits()
 };
 function suiteRecit(i,p){
-  const trajet=parId.get(p.id),lieux=communes.filter(c=>c.gens.has(p.id));
-  const proches=[p.d.pere,p.d.mere,...p.enfants.map(e=>e.id),...(p.d.mariages||[]).map(m=>m.avec)].filter(Boolean);
-  const lie=catalogue.find(c=>!lus.has(c.i)&&(c.id===p.id||proches.includes(c.id)));
-  const suivant=lie?.i??catalogue.find(c=>c.i>i&&!lus.has(c.i))?.i??catalogue.find(c=>!lus.has(c.i))?.i;
-  return '<div class="actions"><button data-personne>Voir dans l’arbre</button>'+
+  const id=DATA.recits[i][0],d=B.get(id);
+  const trajet=parId.get(id),lieux=communes.filter(c=>c.gens.has(id));
+  const proches=[d.pere,d.mere,...DATA.personnes.filter(e=>e.pere===id||e.mere===id).map(e=>e.id),...(d.mariages||[]).map(m=>m.avec)].filter(Boolean);
+  const aLire=recitsFiltres().filter(c=>!lus.has(c.i));
+  const lie=aLire.find(c=>c.id===id||proches.includes(c.id));
+  const suivant=lie?.i??aLire[0]?.i;
+  return '<div class="actions"><button data-personne>'+(p?'Voir dans l’arbre':'Voir dans la famille')+'</button>'+
     (trajet||lieux.length?'<button data-carte>Voir '+(trajet?'le parcours':'la commune')+'</button>':'')+'</div>'+
     (suivant!=null?'<div class="rubrique">'+(lie?'Dans la même famille':'Histoire suivante')+'</div>'+entree(suivant):'<button class="suite" data-index="-1">Retour au sommaire</button>')
 }
@@ -467,8 +505,8 @@ function modeRecit(i){
   }else{
     const [id,titre,lieu,personnes,texte,source,carte,liens=[]]=r;
     noterVisite('Histoire',titre);
-    lus.add(i);heros=P.find(p=>p.id===id);
-    panneau.style.setProperty('--b',heros.col);
+    lus.add(i);heros=ancetreParId.get(id)||null;
+    panneau.style.setProperty('--b',heros?.col||'#ffda9d');
     panneau.innerHTML='<div class="barre"><button class="sommaire" data-index="-1">‹ Toutes les histoires</button><button data-taille="-2" aria-label="Réduire le texte">A−</button><button data-taille="2" aria-label="Agrandir le texte">A+</button></div><small>'+esc(lieu)+'</small><h2>'+esc(titre)+'</h2><h3>'+esc(personnes)+'</h3>'+
       carteRecit(carte)+(carte==='migration'?'<div class="trajet">Selles-sur-Nahon · Mariage en 1936<br>Jazennes · Première gérance<br>Saint-André-de-Lidon · Deuxième gérance</div>':'')+
       texte.map(t=>'<p>'+esc(t)+'</p>').join('')+'<details><summary>Sources et témoignages</summary>'+esc(source)+
@@ -514,9 +552,19 @@ $('recit').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.hasAttribute('data-reset')){Object.assign(indexRecits,{q:'',branche:'',y:0,dernier:-1});modeRecit(-1)}
   else if(b.dataset.taille){tailleTexte+=+b.dataset.taille;ajusterTexte()}
-  else if(b.hasAttribute('data-personne')){const p=heros;rubriqueVers('arbre');choose(p,true)}
+  else if(b.id==='surprise'){
+    const libres=recitsFiltres().filter(c=>!lus.has(c.i)),directs=libres.filter(c=>c.direct);
+    if(!libres.length)return;
+    indexRecits.y=$('recit').scrollTop;indexRecits.dernier=-1;reprise=null;
+    modeRecit(pick(directs.length?directs:libres).i)
+  }
+  else if(b.hasAttribute('data-personne')){
+    const p=heros,id=DATA.recits[chapitre][0];
+    if(p){rubriqueVers('arbre');choose(p,true)}
+    else{$('e-famille').click();grandeFamille.montrer(id)}
+  }
   else if(b.hasAttribute('data-carte')){
-    const t=parId.get(heros.id),c=communes.find(c=>c.gens.has(heros.id));
+    const id=DATA.recits[chapitre][0],t=parId.get(id),c=communes.find(c=>c.gens.has(id));
     vueLieux='carte';listeCarte=t?FILTRES.find(f=>f.liste.includes(t)).id:'communes';
     lieuChoisi=trajetChoisi=null;defileListe=0;rubriqueVers('lieux');t?choisirTrajet(t):choisirLieu(c)
   }else if(b.dataset.index!=null){
@@ -1280,7 +1328,8 @@ cc.addEventListener('pointermove',e=>{
   const autre=[...doigts].find(([i])=>i!==e.pointerId)?.[1];
   doigts.set(e.pointerId,b);glisse+=Math.abs(b[0]-a[0])+Math.abs(b[1]-a[1]);
   if(autre){const avant=Math.hypot(a[0]-autre[0],a[1]-autre[1]),apres=Math.hypot(b[0]-autre[0],b[1]-autre[1]);glisse+=9;
-    if(avant)zoomCarte(apres/avant,(b[0]+autre[0])/2,(b[1]+autre[1])/2)}
+    vc.x-=(b[0]-a[0])/(2*vc.k);vc.y-=(b[1]-a[1])/(2*vc.k);
+    if(avant&&apres)zoomCarte(apres/avant,(b[0]+autre[0])/2,(b[1]+autre[1])/2)}
   else vc={...vc,x:vc.x-(b[0]-a[0])/vc.k,y:vc.y-(b[1]-a[1])/vc.k}
 });
 // Le pointerup ouvre la fiche sous le doigt. Éviter qu’un clic tactile
@@ -1296,7 +1345,7 @@ cc.addEventListener('pointerup',e=>{
 });
 cc.addEventListener('pointercancel',e=>doigts.delete(e.pointerId));
 cc.addEventListener('pointerleave',()=>survolFil=null);
-cc.addEventListener('wheel',e=>{e.preventDefault();zoomCarte(Math.exp(-e.deltaY*.0016),...ici(e))},{passive:false});
+gestesZoom(cc,zoomCarte,(dx,dy)=>{vol=null;vc.x-=dx/vc.k;vc.y-=dy/vc.k});
 observer(()=>requestAnimationFrame(()=>{if(rubrique==='lieux'){montrerLieux();if(!cc.hidden)cadreCarte();cadrerChoix()}})).observe($('app'));
 
 /* ---------- les choix ---------- */
@@ -1512,7 +1561,16 @@ function rubriqueVers(r){
   $('e-histoires').title=r!=='histoires'&&reprise?'Reprendre le récit':'Histoires de famille';
   if(r==='histoires'){cv.tabIndex=-1;cv.setAttribute('aria-hidden','true')}
 }
-$('e-arbre').onclick=()=>rubriqueVers('arbre');
+$('e-arbre').onclick=()=>{
+  rubriqueVers('arbre');
+  if(choisi&&choisi!==origineArbre){
+    const salut=$('salut');
+    salut.innerHTML='<strong>Arbre de '+esc(WHO)+'</strong>Vos parents ne sont pas encore renseignés.<br>Retrouvez votre fiche dans « Famille ».';
+    salut.hidden=false;
+    clearTimeout(finAideArbre);finAideArbre=setTimeout(()=>salut.hidden=true,3200)
+  }
+};
+let finAideArbre;
 $('e-lieux').onclick=()=>rubriqueVers('lieux');
 $('e-histoires').onclick=()=>{
   const retour=rubrique!=='histoires'&&reprise;
@@ -1522,6 +1580,7 @@ $('e-histoires').onclick=()=>{
 
 /* Famille complète : mêmes personnes et mêmes fiches que dans les six vues. */
 let grandeFamille;
+arret.signal.addEventListener('abort',()=>{clearTimeout(finAideArbre);grandeFamille?.detruire()},{once:true});
 function familleFermer(){
   grandeFamille?.quitter();
   $('famille').hidden=true;$('app').classList.remove('en-famille');
@@ -1537,7 +1596,8 @@ $('e-famille').onclick=()=>{
   grandeFamille??=installerFamille(DATA.famille);
   grandeFamille.ouvrir()
 };
-function installerFamille(plan){
+function installerFamille(plan,tous=false){
+ const duree=new AbortController();
  const people=DATA.personnes.map(d=>d.prenoms?d:{...d,prenoms:'Prénom inconnu'}),index=new Map(people.map((p,i)=>[p.id,i])),root=index.get(choisi?.id??ME.id),{parents,couples,extra,notes}=plan,
        canvas=$('f-traits'),ctx=canvas.getContext('2d'),box=$('f-zone'),cards=$('f-cases'),mini=$('f-plan'),card=$('card'),
        search=$('f-nom'),list=$('f-resultats'),mobile=()=>innerWidth<761;
@@ -1671,7 +1731,18 @@ function installerFamille(plan){
    for(const j of siblings[i])if(!parents[i].length&&!parents[j].length)familyIds.add(j)
  }
  for(const i of [...familyIds])for(const j of mates[i])familyIds.add(j);
- const shown=familyIds;
+ const shown=tous?new Set(allIds):familyIds;
+ const portee=$('f-portee');
+ portee.hidden=familyIds.size===allIds.length;
+ portee.textContent=tous?'Ma parenté':'Toute la famille';
+ portee.title=tous?'Revenir aux '+familyIds.size+' personnes de ma parenté':'Afficher les '+allIds.length+' personnes';
+ function changerPortee(i){
+   grandeFamille.detruire();
+   grandeFamille=installerFamille(plan,!tous);
+   grandeFamille.ouvrir();
+   if(i!=null)grandeFamille.montrer(people[i].id)
+ }
+ portee.onclick=()=>changerPortee();
  // Les couleurs suivent les quatre branches du canevas, puis le plus proche raccord connu.
  const tones=people.map(()=>null),queue=[];
  for(const p of P){let i=index.get(p.id);tones[i]=p.g<2?CREAM:REG[p.q].c;queue.push(i)}
@@ -2276,7 +2347,6 @@ function installerFamille(plan){
    const cible=Math.max(minimum,Math.min(4,(zoomCible??k)*facteur));
    if(still||matchMedia('(prefers-reduced-motion: reduce)').matches){scaleAt(u,v,cible);return}
    interrompre();
-   if(cible<k&&Math.hypot((cx-xs[root])*k,(cy-ys[root])*vertical())<2){u=w/2;v=h/2}
    const [x,y]=world(u,v),depart=k,t=performance.now();
    zoomCible=cible;
    function avancer(now){
@@ -2289,16 +2359,23 @@ function installerFamille(plan){
  }
  function scaleAt(u,v,scale){
    interrompre();
-   if(scale<k&&(pinchRoot||Math.hypot((cx-xs[root])*k,(cy-ys[root])*vertical())<2)){u=w/2;v=h/2}
    const [x,y]=world(u,v);k=Math.max(minimum,Math.min(4,scale));
    cx=x-(u-w/2)/k;cy=y-(v-h/2)/vertical();bounds();invalidate()
  }
  function home(anim=true){
-   const size=Math.max(fit*1.25,mobile()?Math.min(.67,w/598):Math.max(.61,Math.min(1.05,w/1720,h/1010)));
-   jump(xs[root],ys[root],size,anim)
+   // Laisser lisibles parents et enfants entre les barres de commandes.
+   const haut=mobile()?82:100,bas=mobile()?212:174;
+   const disponible=Math.max(0,h-haut-bas),petit=shown.size<=6&&h>540;
+   if(petit){
+     const z=Math.min(.92,(w-32)/wide,disponible/tall);
+     if(z>=.23){jump(midX,midY+(bas-haut)/2/vertical(z),z,anim);return}
+   }
+   const cible=mobile()?Math.min(.67,w/598):Math.min(1.05,w/1720);
+   const z=Math.max(.47,Math.min(cible,disponible/(2*DY+120)));
+   jump(xs[root],ys[root]+(h>540?(bas-haut)/2/z:0),z,anim)
  }
  function full(anim=true){
-   jump(midX,midY,fit,anim)
+   jump(midX,midY+(mobile()&&h>540?45/vertical(fit):0),fit,anim)
  }
  function size(){
    if($('famille').hidden)return;
@@ -2483,7 +2560,7 @@ function installerFamille(plan){
         g.fillStyle=priority===0?'#fff':tones[i];g.fillText(txt,x,y,half*2-7);break
       }
     }
-    if(overview() ){
+    if(overview()&&k<.168){
       const base=h/2+(maxY-cy)*vertical();
       g.font='16px Georgia';g.fillStyle='#fffef6';g.textAlign='center';
       const label=short(root),pad=Math.min(w/2,g.measureText(label).width/2+6);
@@ -2521,7 +2598,7 @@ function installerFamille(plan){
     }
    }
    drawMini();
-   $('f-compte').textContent=shown.size+' personnes';
+   $('f-compte').textContent=shown.size+(shown.size===1?' personne':' personnes')+' · '+Math.round(k*100)+' %';
    $('f-aide').textContent=voyage?short(voyage.i):overview()?(mobile()?'':shown.size+' personnes · Zoomez sur une branche'):k<.46?'Touchez une case pour vous rapprocher':'';
  }
  let mapConfig;
@@ -2596,7 +2673,7 @@ function installerFamille(plan){
    animation=requestAnimationFrame(glide)
  }
  function details(i,travel=false){
-   if(!shown.has(i))return;
+   if(!shown.has(i)){if(people[i])changerPortee(i);return}
    interrompre();
    let start=selId<0?root:selId;
    if(travel&&k>.19&&Math.hypot(xs[start]-cx,ys[start]-cy)*k>w*.75){
@@ -2607,20 +2684,17 @@ function installerFamille(plan){
    const p=people[i],direct=ancetreParId.get(p.id);
    let markup=direct?portrait(direct):portraitProche(ME,p);
    card.style.setProperty('--branch',tones[i]);
-   card.innerHTML=markup;preparerPortrait();
+   card.innerHTML=markup;
    const body=card.querySelector('.body');
    if(!direct){
     card.querySelector('.kicker').textContent='Famille · '+(p.statut==='hypothese'?'Hypothèse':p.rattachement_a_verifier?'À vérifier':'Fiche individuelle');
     const back=body.lastElementChild;
     if(back?.textContent.startsWith('Revenir à'))back.remove();
    }
-   for(const button of body.querySelectorAll('button[data-i]')){
-     if(!shown.has(index.get(button.dataset.kin||P[button.dataset.i]?.id)))button.remove()
-   }
    const seen=new Set([...body.querySelectorAll('button[data-i]')].map(b=>b.dataset.kin||P[b.dataset.i]?.id));
    let family='';
    for(const [text,arr] of [['Parents',parents[i]],['Unions et parents des enfants',mates[i]],['Frères et sœurs',siblings[i]],['Enfants',kids[i]]]){
-     const more=[...arr].filter(j=>shown.has(j)&&!seen.has(people[j].id));
+     const more=[...arr].filter(j=>!seen.has(people[j].id));
      if(more.length)family+='<h3>'+text+'</h3>'+more.map(j=>'<button data-proche="'+j+'">'+esc(names[j])+'</button>').join('')
    }
    body.insertAdjacentHTML('beforeend',family);
@@ -2629,11 +2703,14 @@ function installerFamille(plan){
      const titre=!route.length?'Rattachement inconnu':alliance?'Lien par alliance':'Chemin familial';
      const info=route.length?route.map((j,n)=>{
        const both=parents[route[n-1]]?.filter(p=>parents[route[n+1]]?.includes(p))||[];
-       return (both.includes(j)?both:[j]).map(p=>esc(people[p].prenoms.split(' ')[0])).join(' et ')
+       return (both.includes(j)?both:[j]).map(p=>{
+         const nom=esc(people[p].prenoms.split(' ')[0]);
+         return p===i?'<b>'+nom+'</b>':'<button data-proche="'+p+'" aria-label="Voir '+esc(names[p])+'">'+nom+'</button>'
+       }).join(' et ')
      }).join(' → '):'Aucun chemin renseigné depuis '+esc(short(root))+'.';
      body.insertAdjacentHTML('afterbegin','<div class="f-lien"><b>'+titre+'</b><small>'+info+'</small>'+(routeEdges.some(s=>s.style===1)?'<small>Pointillés · filiation à vérifier</small>':'')+'</div>')
    }
-   card.hidden=false;body.scrollTop=0;
+   preparerPortrait();card.hidden=false;body.scrollTop=0;
    if(travel)traverser(start,i);else jump(...cadrage(i));
    $('x').focus({preventScroll:true})
  }
@@ -2647,15 +2724,15 @@ function installerFamille(plan){
      const i=b.hasAttribute('data-proche')?Number(b.dataset.proche):index.get(b.dataset.kin||P[b.dataset.i]?.id);
      details(i)
    }
- },true);
+ },{capture:true,signal:duree.signal});
  function dismiss(){search.value='';list.hidden=true;list.replaceChildren()}
  function results(){
    const terms=norm(search.value.trim()).split(/\s+/).filter(Boolean);
-   const hits=[...shown].filter(i=>terms.every(t=>keys[i].includes(t)));
+   const hits=(terms.length?allIds:[...shown]).filter(i=>terms.every(t=>keys[i].includes(t)));
    if(terms.length)hits.sort((a,b)=>Number(norm(names[b]).startsWith(terms[0]))-Number(norm(names[a]).startsWith(terms[0])));
    list.innerHTML=hits.slice(0,100).map(i=>{
     let d=people[i],hint=[yrs(d),!d.vivant&&d.naissance?.lieu,parents[i].map(j=>short(j)).join(' et ')].filter(Boolean).join(' · ');
-    return '<button data-n="'+i+'">'+esc(names[i])+'<small>'+esc(hint)+'</small></button>'
+    return '<button data-n="'+i+'">'+esc(names[i])+'<small>'+(shown.has(i)?'':'Toute la famille · ')+esc(hint)+'</small></button>'
    }).join('')||'<button disabled>Aucune personne trouvée</button>';
    list.hidden=false;list.scrollTop=0
  }
@@ -2683,7 +2760,7 @@ function installerFamille(plan){
    return best
  }
  const pointers=new Map();
- let moved=false,origin,previous,pinchRoot=false;
+ let moved=false,origin,previous;
  function gesture(){
   let [u,v]=pointers.values();
   return v?[(u[0]+v[0])/2,(u[1]+v[1])/2,Math.max(1,Math.hypot(u[0]-v[0],u[1]-v[1]))]:[...u,0]
@@ -2692,7 +2769,6 @@ function installerFamille(plan){
    if(e.button)return;
    interrompre();dismiss();search.blur();box.setPointerCapture(e.pointerId);
    pointers.set(e.pointerId,[e.clientX,e.clientY]);origin=previous=gesture();moved=pointers.size>1;
-   pinchRoot=moved&&Math.hypot((cx-xs[root])*k,(cy-ys[root])*vertical())<2;
    if(!moved)box.focus({preventScroll:true})
  };
  box.onpointermove=e=>{
@@ -2703,16 +2779,13 @@ function installerFamille(plan){
    pointers.set(e.pointerId,[e.clientX,e.clientY]);let g=gesture();
    if(!moved&&Math.hypot(g[0]-origin[0],g[1]-origin[1])<5)return;
    moved=true;box.classList.add('drag');selectBranch(selId);
-   if(pinchRoot&&g[2]>origin[2])pinchRoot=false;
-   if(!pinchRoot){
-     cx-=(g[0]-previous[0])/k;cy-=(g[1]-previous[1])/vertical()
-   }
+   cx-=(g[0]-previous[0])/k;cy-=(g[1]-previous[1])/vertical();
    if(previous[2]&&g[2])scaleAt(g[0],g[1],k*g[2]/previous[2]);previous=g;bounds();invalidate()
  };
  box.onpointerleave=()=>{if(selId<0&&k>=.46)selectBranch(-1)};
  box.onpointercancel=box.onpointerup=e=>{
    if(!pointers.has(e.pointerId))return;
-   pinchRoot=false;pointers.delete(e.pointerId);if(pointers.size){previous=gesture();moved=true;return}
+   pointers.delete(e.pointerId);if(pointers.size){previous=gesture();moved=true;return}
    box.classList.remove('drag');
    if(moved||e.type==='pointercancel')return;
    const i=hit(e.clientX,e.clientY);
@@ -2735,7 +2808,12 @@ function installerFamille(plan){
    if(i>=0){remember();details(i)}else closeDetails()
  };
  cards.onclick=e=>{if(e.detail===0&&e.target.closest('[data-n]'))details(+e.target.closest('[data-n]').dataset.n)};
- box.onwheel=e=>{e.preventDefault();selectBranch(selId);zoomProgressif(e.clientX,e.clientY,Math.exp(-e.deltaY*(e.deltaMode?.07:.0028)))};
+ gestesZoom(box,(f,u,v,cran)=>{
+   selectBranch(selId);
+   if(cran)zoomProgressif(u,v,f);else scaleAt(u,v,k*f)
+ },(dx,dy)=>{
+   interrompre();selectBranch(selId);cx-=dx/k;cy-=dy/vertical();bounds();invalidate()
+ },duree.signal);
  ecouterFamille('pointerdown',e=>{if(!$('famille').hidden&&!$('f-recherche').contains(e.target))dismiss()},true);
  ecouterFamille('keydown',e=>{
    if($('famille').hidden||document.querySelector('dialog[open]'))return;
@@ -2754,13 +2832,16 @@ function installerFamille(plan){
     bounds();invalidate()
    }
  });
- function ecouterFamille(type,action,capture=false){ecouter(document,type,action,{capture})}
- observer(size).observe(box);
- arret.signal.addEventListener('abort',()=>{interrompre();cancelAnimationFrame(pending)},{once:true});
+ function ecouterFamille(type,action,capture=false){document.addEventListener(type,action,{capture,signal:duree.signal})}
+ const dimensions=new ResizeObserver(size);dimensions.observe(box);
  return {ouvrir(){
    saved.length=0;$('f-retour').hidden=true;
-   opening=home;size();box.focus({preventScroll:true})
- },quitter(){dismiss();closeDetails();cancelAnimationFrame(animation);pointers.clear()}}
+   opening=home;size();box.focus({preventScroll:true,focusVisible:false})
+ },montrer(id){details(index.get(id))},
+ quitter(){dismiss();closeDetails();pointers.clear();box.classList.remove('drag')},
+ detruire(){
+   this.quitter();duree.abort();dimensions.disconnect();cancelAnimationFrame(pending);cards.replaceChildren()
+ }}
 }
 
 
@@ -3538,18 +3619,19 @@ ecouter(document,'click',ev=>{
 });
 const lecteurActe=$('lecteurActe'),cadreActe=$('cadreActe'),imageActe=$('imageActe');
 let tailleActe=1,pageEntiere=true;
-function zoomActe(taux){
+function zoomActe(taux,x=cadreActe.clientWidth/2,y=cadreActe.clientHeight/2){
   if(!imageActe.naturalWidth||!lecteurActe.open)return;
   const w=cadreActe.clientWidth,h=cadreActe.clientHeight;
-  const cx=(cadreActe.scrollLeft+w/2)/Math.max(w,imageActe.width);
-  const cy=(cadreActe.scrollTop+h/2)/Math.max(h,imageActe.height);
+  const cx=clamp((cadreActe.scrollLeft+x-Math.max(0,(w-imageActe.width)/2))/(imageActe.width||w));
+  const cy=clamp((cadreActe.scrollTop+y)/(imageActe.height||h));
   pageEntiere=taux==null;
   const fit=Math.min(1,w/imageActe.naturalWidth,h/imageActe.naturalHeight);
   tailleActe=clamp(taux??fit,fit,8);
   imageActe.style.width=(tailleActe*imageActe.naturalWidth)+'px';
   $('acteTaux').textContent=Math.round(100*tailleActe)+' %';
-  cadreActe.scrollTo(cx*imageActe.width-w/2,cy*imageActe.height-h/2)
+  cadreActe.scrollTo(cx*imageActe.width-x,cy*imageActe.height-y)
 }
+gestesZoom(cadreActe,(f,x,y)=>zoomActe(tailleActe*f,x,y));
 imageActe.onload=()=>{$('etatActe').textContent='';zoomActe()};
 imageActe.onerror=()=>{if(lecteurActe.open)$('etatActe').textContent='Chargement impossible. Vérifiez la connexion ou ouvrez l’image seule.'};
 $('actePlus').onclick=()=>zoomActe(tailleActe*1.5);
@@ -3568,7 +3650,7 @@ function sourcesPour(d){
   const refs=[...(d.sources||[])];
   for(const f of d.faits||[])if(f.source&&!refs.some(s=>s.libelle.startsWith(f.source)))refs.push({libelle:f.source});
   if(!refs.length)return '';
-  return '<details><summary>Sources ('+refs.length+')</summary>'+refs.map(s=>{
+  return '<details class="references"><summary>Sources ('+refs.length+')</summary>'+refs.map(s=>{
     const url=s.url||(s.detail||'').match(/https?:\/\/[^\s<>]+/i)?.[0]?.replace(/[.,;)\]]+$/,'');
     const fichiers=captures(s);
     return '<p><b>'+esc(s.libelle)+'</b><br><small>'+esc(s.detail||'')+'</small>'+
@@ -4009,7 +4091,7 @@ function portraitProche(p,o){
     '</h2></header><div class="body" tabindex="0">'+(o.vivant?'<p>Dates et lieux masqués</p>':
       parcoursPortrait(o)+pistesPour(o.id)+'<p>'+status(o.statut,o.confirme_famille)+'</p>'+liensIncertain(o)+texteDeVie(o)+events(o)+(o.faits||[]).map(f=>story(f)).join('')+
       (o.note?'<p>'+esc(o.note)+'</p>':'')+fichesGeneanet(o)+sourcesPour(o)+relevesPour(o))+
-    boutonDepart(o)+rangFamille(o)+conjointsFiche(p,o)+parentsConnus(o).map(d=>lienFamille(p,d,d.id===o.pere?'Père':'Mère')).join('')+enfantsFiche(p,o)+
+    boutonDepart(o)+'<h3 class="famille-fiche">Sa famille</h3>'+rangFamille(o)+conjointsFiche(p,o)+parentsConnus(o).map(d=>lienFamille(p,d,d.id===o.pere?'Père':'Mère')).join('')+enfantsFiche(p,o)+
     '<button data-i="'+p.i+'">Revenir à '+esc(p.fn)+'</button></div>'
 }
 function portrait(p,proche){
@@ -4040,14 +4122,14 @@ function portrait(p,proche){
       '<small>'+esc(source)+'</small>'+liens.map(([nom,url])=>
         '<p><a target="_blank" rel="noopener noreferrer" href="'+esc(url.startsWith('https://')?url:'https://www.geneanet.org/registres/view/'+url)+'">'+esc(nom)+' ↗</a></p>').join('')+'</details>'
     ).join('')+
-    '<h3>Sa famille</h3>'+
+    '<h3 class="famille-fiche">Sa famille</h3>'+
     rangFamille(d)+conjointsFiche(p,d)+family(ancetreParId.get(d.pere),'Père')+family(ancetreParId.get(d.mere),'Mère')+enfantsFiche(p,d)+
     (p.sibs.length?'<h4>Frères et sœurs</h4>'+p.sibs.map(o=>
       '<button data-i="'+p.i+'" data-kin="'+esc(o.id)+'">'+esc(nomProche(o))+'</button>').join(''):'')+
     (!ancetreParId.has(p.d.pere)&&!ancetreParId.has(p.d.mere)?'<p>Parents encore inconnus.</p>':'')+
     (communs.has(p)?'<p>Deux branches se rejoignent ici : '+esc(p.fn)+' est ancêtre de '+esc(WHO)+' par '+p.enfants.map(e=>esc(e.name)).join(' et par ')+'.</p>':'')+
     trail+(p==ME?'':pistesPour(p.id))+
-    (preuves?'<h3>Dates, actes et autres indices</h3>'+preuves:'')+
+    (preuves?'<h3 class="dates-fiche">Dates, actes et autres indices</h3>'+preuves:'')+
     fichesGeneanet(d)+sourcesPour(d)+relevesPour(d)+'</div>'
 }
 function choose(p,go,proche){
@@ -4066,6 +4148,7 @@ function choose(p,go,proche){
 }
 $('card').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
+  if(b.hasAttribute('data-acte'))return;
   if(b.dataset.copier){
     const url=adresseDepart(b.dataset.copier);
     Promise.resolve().then(()=>navigator.clipboard.writeText(url)).then(()=>{b.textContent='Lien copié ✓'}).catch(()=>prompt('Copiez ce lien',url));
@@ -4120,7 +4203,14 @@ const hit=(x,y)=>{
   for(const p of P){const d=Math.hypot(x-p.x,y-p.y)-(p==ME?6:0);if(d<m){m=d;b=p}}return b};
 const pan=(dx,dy)=>{cam.x-=dx/cam.k;cam.y-=dy/cam.k};
 const pos=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
-cv.onpointerdown=e=>{pressed=hit(...pos(e));if(tour)endJourney();if(!$('lines').hidden)openLines(false);cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,pos(e));fly=null;hov=null;vel=[0,0];trav=0;dist=0;cv.classList.add('drag')};
+cv.onpointerdown=e=>{
+  pressed=hit(...pos(e));if(tour)endJourney();if(!$('lines').hidden)openLines(false);
+  cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,pos(e));fly=null;hov=null;vel=[0,0];trav=0;dist=0;
+  if(ptr.size>1){
+    const [a,b]=ptr.values();dist=Math.hypot(a[0]-b[0],a[1]-b[1]);trav=99;pressed=null
+  }
+  cv.classList.add('drag')
+};
 cv.onpointermove=e=>{const q=pos(e),o=ptr.get(e.pointerId);if(!o){if(!tour&&e.pointerType=='mouse'){const target=hit(...q);survol=target?.bulle?.o;hov=!sel&&target?.i!=null?target:null;cv.style.cursor=target?'pointer':''}return}
   const dx=q[0]-o[0],dy=q[1]-o[1];ptr.set(e.pointerId,q);trav+=Math.hypot(dx,dy);moved=true;
   if(ptr.size==1){pan(dx,dy);vel=[dx*.8,dy*.8]}
@@ -4145,7 +4235,11 @@ const up=e=>{
   if(still)vel=[0,0]
 };
 cv.onpointerup=cv.onpointercancel=up;cv.onpointerleave=()=>{survol=null;if(!tour&&!ptr.size)hov=null};
-cv.addEventListener('wheel',e=>{e.preventDefault();if(tour)endJourney();vel=[0,0];zoomAt(Math.exp(-clamp(e.deltaY*(e.deltaMode?18:1),-120,120)*.0022),...pos(e))},{passive:false});
+function gesteArbre(){
+  if(tour)endJourney();
+  vel=[0,0];fly=null;hov=null;survol=null;moved=true
+}
+gestesZoom(cv,(f,x,y)=>{gesteArbre();zoomAt(f,x,y)},(dx,dy)=>{gesteArbre();pan(dx,dy)});
 cv.onkeydown=e=>{if(tour)return;const s=70/cam.k,m={ArrowLeft:[-s,0],ArrowRight:[s,0],ArrowUp:[0,-s],ArrowDown:[0,s]}[e.key];if(m){pan(-m[0]*cam.k,-m[1]*cam.k);moved=true;fly=null}else if(e.key=='+'||e.key=='=')zoomAt(1.4);else if(e.key=='-')zoomAt(1/1.4);else if(e.key=='0')goTo(fit(view));else if(e.key=='Escape')choose(null);else return;e.preventDefault()};
 mm.onclick=e=>{if(!mm.s)return;const r=mm.getBoundingClientRect(),[s,x,y]=mm.s;goTo({x:(e.clientX-r.left-x)/s,y:(e.clientY-r.top-y)/s,k:Math.max(cam.k,kfit*3)},900)};
 /* Les boutons de zoom ne mènent jamais dans le vide : sans personne près du centre, ils vont à la plus proche. */
@@ -4468,7 +4562,27 @@ function preparerPortrait(){
   const card=$('card');
   card.classList.remove('ouvert');
   installerPrise(card,card.querySelector('header'),'Agrandir la fiche');
-  card.querySelector('.prise').setAttribute('aria-expanded','false')
+  card.querySelector('.prise').setAttribute('aria-expanded','false');
+  const corps=card.querySelector('.body'),nav=document.createElement('div');
+  nav.className='raccourcis';nav.setAttribute('role','group');nav.setAttribute('aria-label','Accès rapide à la fiche');
+  for(const [nom,selecteur] of [['Proches','.famille-fiche'],['Dates','.dates-fiche'],['Actes','.actes-directs'],['Sources','.references']]){
+    const cible=corps.querySelector(selecteur);
+    if(!cible)continue;
+    if(nom==='Proches'&&!corps.querySelector('button[data-i],button[data-proche]:not(.f-lien button)')){
+      cible.remove();continue
+    }
+    const b=document.createElement('button');b.textContent=nom;
+    b.onclick=e=>{
+      e.stopPropagation();
+      if(telPortrait())taillePortrait(true);
+      if(cible.matches('details'))cible.open=true;
+      const titre=cible.querySelector('summary')||cible;
+      titre.tabIndex=-1;titre.focus({preventScroll:true});
+      corps.scrollTop+=titre.getBoundingClientRect().top-corps.getBoundingClientRect().top-12
+    };
+    nav.append(b)
+  }
+  if(nav.childElementCount>1)corps.prepend(nav)
 }
 function gestesVerticaux(panneau,zone,agir){
   let prise=null,bloquer=0;

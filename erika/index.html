@@ -809,6 +809,24 @@ body:has(#app.en-famille) #salut{display:none!important}
 #f-legende span:nth-child(2) i{border-color:#c5dcd0}
 #card .f-lien{background:#e5eee3;border-radius:11px;padding:12px 14px;margin-bottom:15px;line-height:1.45}
 #card .f-lien small{font-size:14px;color:#214e40;margin:4px 0}
+#card .f-lien button{color:#144838;text-decoration:underline;text-underline-offset:3px;min-height:32px;height:auto;padding:2px 3px;background:transparent;margin:0;font:inherit}
+#card .f-lien button:hover{background:#c9dfce}
+#card .raccourcis{display:flex;gap:5px;margin:0 0 14px;flex-wrap:wrap}
+#card .raccourcis button{color:#174235;border:1px solid #16483733;border-radius:8px;min-height:35px;height:auto;padding:5px 9px;margin:0;font-size:13px;font-weight:600}
+#card .body :is(h3,details){scroll-margin-top:12px}
+#card .body button:not(.ouvrirActe){height:auto;white-space:normal;overflow-wrap:anywhere}
+#f-resultats button{height:auto;white-space:normal;overflow-wrap:anywhere}
+#f-resultats small{color:var(--soft)}
+#f-outils #f-portee{color:#b4ecd2}
+#f-outils #f-portee[hidden]{display:none}
+@media(max-width:760px) and (min-height:541px){
+ #f-outils #f-portee{position:fixed;left:10px;bottom:calc(var(--bottom) + 84px);font-size:12px;padding:0 8px;max-width:118px}
+ #f-outils div button{padding:0 9px}
+}
+#recit .decouverte{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:12px 0 6px}
+#recit .decouverte button{background:#ffe0ab;color:#13372e;font-weight:600;padding:9px 14px;min-height:42px}
+#recit .decouverte button:hover{background:#ffeaca}
+#recit .lu{color:#96dcbb;font:600 13px system-ui}
 #f-zone .pers:focus-visible{outline-color:#fff8c4}
 @media(min-width:1000px){
 #app.en-famille:has(#card:not([hidden])) #f-aide:not(:empty){display:block;left:calc(50% + 190px);color:#fff3be}
@@ -979,7 +997,7 @@ body:has(#app.en-famille) #salut{display:none!important}
   <div id="f-legende"><span><i></i>Filiation</span><span><i></i>À vérifier</span><span><i></i>Fratrie</span></div>
   <div id="f-mini"><canvas id="f-plan" aria-label="Plan de la famille"></canvas><div id="f-compte"></div></div>
   <div id="f-outils">
-    <button id="f-retour" hidden>← Retour</button><button id="f-moi">Me retrouver</button>
+    <button id="f-retour" hidden>← Retour</button><button id="f-portee" hidden></button><button id="f-moi">Me retrouver</button>
     <div><button id="f-moins" aria-label="Dézoomer">−</button><button id="f-plus" aria-label="Zoomer">+</button><button id="f-tout">Tout voir</button></div>
   </div>
   <div id="f-aide" role="status"></div>
@@ -1041,7 +1059,7 @@ body:has(#app.en-famille) #salut{display:none!important}
     document.getElementById('portailInstallation').hidden=true;
     try{sessionStorage.setItem('mon-arbre-application','1')}catch{}
     const script=document.createElement('script');
-    script.src='/arbre.js?v=28201ea59ea9755d';
+    script.src='/arbre.js?v=662e91174827bf76';
     script.onerror=()=>{
       const portail=document.getElementById('portailInstallation');
       const etat=document.getElementById('etatInstallation');
