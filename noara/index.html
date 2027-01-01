@@ -651,16 +651,24 @@ html:not(.entree-prete) #accueil:not([open]) .centre>:not(.marque){visibility:hi
 @keyframes poser{0%,100%{opacity:0}15%,80%{opacity:1}}
 @media(max-width:760px){#salut{bottom:24%}#revelation{font-size:clamp(34px,13vw,64px)}}
 @media(prefers-reduced-motion:reduce){#salut{animation:none}}
-#bienvenue{position:fixed;z-index:20;bottom:max(15%,92px);left:50%;transform:translateX(-50%);width:min(390px,calc(100vw - 28px));padding:16px 40px 16px 20px;background:#0b2b24fa;color:#e0ede4;border:1px solid #d5b97c70;border-radius:14px;box-shadow:0 10px 32px #05181355;font:15px/1.45 system-ui;text-wrap:pretty;pointer-events:none}
-#bienvenue strong{display:block;color:#ffdfaa;font:normal 24px/1.15 Georgia,serif;margin-bottom:6px}
-#bienvenue button{position:absolute;top:2px;right:2px;width:42px;height:42px;background:none;border:0;color:#e0ede4;font:24px/1 system-ui;pointer-events:auto}
-#bienvenue button:focus-visible{outline:2px solid #ffdfaa;outline-offset:-5px}
-@media(min-width:761px){#bienvenue{left:16px;bottom:18px;transform:none;width:min(365px,calc(50vw - 110px))}}
-@media(max-width:760px){#bienvenue{bottom:calc(124px + env(safe-area-inset-bottom));padding:12px 40px 12px 15px;font-size:14px}#bienvenue strong{font-size:clamp(18px,5.75vw,23px)}}
-@media(max-height:480px){#bienvenue{padding:10px 38px 10px 14px;font-size:14px}#bienvenue strong{font-size:20px}}
-
+#bienvenue{position:fixed;inset:auto 0 max(14px,env(safe-area-inset-bottom));margin:auto;z-index:50;width:min(420px,calc(100% - 20px));max-height:65dvh;overflow:auto;padding:16px 19px;background:#0b2b24;color:#f8f6ed;border:1px solid #c6b080;border-radius:18px;box-shadow:0 8px 36px #05181366;font:17px/1.38 system-ui}
+#bienvenue h2{font:normal 26px/1.15 Georgia,serif;color:#ffe1ab;margin:4px 0 8px}
+#bienvenue small{font-weight:600;color:#bcd9ca}
+#bienvenue p{margin:0 0 14px;text-wrap:pretty}
+#bienvenue footer{display:flex;gap:8px;flex-wrap:wrap}
+#bienvenue button{min-height:48px;font:bold 16px system-ui;padding:8px 12px;border-radius:10px;background:transparent;color:inherit;border:1px solid #98afa4}
+#bienvenue #suiteGuide{flex:1;background:#ffe4b6;border-color:transparent;color:#102f27}
+#bienvenue button:focus-visible{outline:3px solid white;outline-offset:2px}
+#app .cibleGuide{outline:3px solid #ffce7a!important;outline-offset:2px;box-shadow:0 0 0 6px #143b30!important}
+@media(max-width:760px) and (min-height:551px){
+ #bienvenue{bottom:calc(76px + env(safe-area-inset-bottom));padding:12px 14px;max-height:50dvh}
+ #bienvenue h2{font-size:clamp(21px,6vw,26px)}
+ #bienvenue p{margin-bottom:10px}
+ #app #modes .cibleGuide{outline-offset:-3px;box-shadow:none!important;border-radius:10px}
+}
+@media(min-width:761px){#bienvenue{left:18px;right:auto;bottom:20px}}
+@media(max-height:480px){#bienvenue{left:10px;right:auto;bottom:8px;width:min(360px,52vw);padding:10px 14px;font-size:16px}#bienvenue h2{font-size:22px}#bienvenue p{margin-bottom:8px}}
 #accueil::backdrop{backdrop-filter:none;background:transparent}
-
 #entree.sansMemo #entrer{margin-top:27px}
 #invitation{position:fixed;inset:auto 0 max(22px,env(safe-area-inset-bottom)) 0;margin:0 auto;width:min(378px,calc(100vw - 28px));max-height:90dvh;overflow:auto;background:#102f27;border:1px solid #587467;color:#f9f4e7;border-radius:15px;padding:19px 21px 16px;box-shadow:0 12px 45px #041e18aa;text-align:center}
 #invitation::backdrop{background:#03181332}
@@ -680,14 +688,16 @@ html:not(.entree-prete) #accueil:not([open]) .centre>:not(.marque){visibility:hi
 #portailInstallation button{width:100%;min-height:54px;padding:10px 16px;background:#f4e9d1;color:#0d2b24;border-radius:8px;font:700 1.125rem/1.35 system-ui}
 #portailInstallation button:focus-visible{outline:3px solid white;outline-offset:4px}
 #portailInstallation section:focus{outline:none}
-#applicationDejaInstallee summary{cursor:pointer;min-height:44px;padding-block:10px;font-weight:700;color:#f9edcf}
-#applicationDejaInstallee a,#ouvrirApresInstallation{display:inline-flex;align-items:center;min-height:44px;color:#f9edcf;text-underline-offset:.2em}
-#applicationDejaInstallee :is(summary,a):focus-visible,#ouvrirApresInstallation:focus-visible{outline:3px solid white;outline-offset:4px}
-#aideInstallationManuelle{overflow-wrap:anywhere}
-#aideInstallationManuelle ol{text-align:left;padding-left:28px}
-#aideInstallationManuelle li+li{margin-top:12px}
-#confirmationInstallation{margin:18px 0;font-size:19px;line-height:1.55}
-#confirmationInstallation strong{color:#f9edcf}
+#portailInstallation #installerDepuisAccueil{border:1px solid #94b7a7;background:transparent;color:#faf4e6;margin:14px 0 8px}
+#portailInstallation button{display:flex;align-items:center;justify-content:center;gap:12px;border:0;border-radius:13px;min-height:64px;cursor:pointer}
+#portailInstallation button svg{flex:none}
+#portailInstallation #facultatif{text-align:center;font-size:1rem;color:#ccded3}
+#ouvrirApresInstallation{color:white}
+#aideInstallationManuelle ol{padding:0;list-style:none;counter-reset:pas}
+#aideInstallationManuelle li{display:grid;grid-template-columns:32px 1fr;gap:6px 12px;margin:18px 0;counter-increment:pas}
+#aideInstallationManuelle li:before{content:counter(pas);background:#d3e8d9;color:#123b31;width:32px;height:32px;border-radius:50%;text-align:center;font-weight:bold}
+#aideInstallationManuelle .exemple{grid-column:2;display:flex;align-items:center;gap:10px;background:#f8f6ef;color:#142922;font:600 16px/1.3 system-ui;border-radius:12px;padding:12px;width:fit-content}
+.exemple svg{color:#115fae;flex:none}
 @media(min-width:840px){#invitation{right:25px;left:auto;bottom:30px}}
 @media(prefers-reduced-motion:no-preference){#invitation[open]{animation:invite .32s ease-out both}@keyframes invite{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}}
 </style>
@@ -700,17 +710,16 @@ html:not(.entree-prete) #accueil:not([open]) .centre>:not(.marque){visibility:hi
 <section tabindex="-1" aria-labelledby="titrePortailInstallation">
 <img id="iconeInstallation" width="72" height="72" alt="">
 <h1 id="titrePortailInstallation">Mon Arbre</h1>
-<p id="presentationInstallation">Installez Mon Arbre pour retrouver votre famille dans l’application.</p>
+<p id="presentationInstallation">Retrouvez votre famille en ouvrant ce lien, sans rien installer.</p>
 <div id="actionsInstallation">
-<button id="installerDepuisAccueil" type="button">Installer Mon Arbre</button>
+<button id="ouvrirDirect" type="button">Ouvrir mon arbre <span aria-hidden="true">→</span></button>
+<button id="installerDepuisAccueil" type="button" aria-controls="aideInstallationManuelle" aria-expanded="false"></button>
+<p id="facultatif">Facultatif · Pour retrouver l’icône plus tard</p>
 <div id="aideInstallationManuelle" hidden>
+<h2 tabindex="-1" id="titreInstallation">Ajouter l’icône Mon Arbre</h2>
 <ol id="etapesInstallation"></ol>
+<button id="continuerWeb" type="button">Ouvrir sans installer</button>
 </div>
-<details id="applicationDejaInstallee">
-<summary>Mon Arbre est déjà installé&nbsp;?</summary>
-<p id="ouvrirApplication">Ouvrez l’application Mon Arbre pour vous connecter.</p>
-<a href="/application/">Accéder à la connexion</a>
-</details>
 </div>
 <p id="etatInstallation" role="status" tabindex="-1" hidden></p>
 <a id="ouvrirApresInstallation" href="/application/" hidden>Ouvrir Mon Arbre</a>
@@ -739,9 +748,10 @@ html:not(.entree-prete) #accueil:not([open]) .centre>:not(.marque){visibility:hi
 <button id="libre">Explorer librement</button>
 </div></dialog>
 <div id="salut" hidden role="status"></div>
-<aside id="bienvenue" hidden aria-label="Bienvenue dans Mon Arbre">
-<div role="status"><strong>Bienvenue dans Mon Arbre</strong>Choisissez un nom pour ouvrir sa fiche. Retrouvez les récits de famille dans « Histoires ».</div>
-<button type="button" aria-label="Fermer le message de bienvenue">×</button>
+<aside id="bienvenue" hidden aria-label="Visite guidée">
+<div aria-live="polite" aria-atomic="true"><small id="numeroGuide"></small>
+<h2 id="titreGuide"></h2><p id="texteGuide"></p></div>
+<footer><button id="passerGuide" type="button">Passer</button><button type="button" id="suiteGuide"></button></footer>
 </aside>
 <style>
 #famille{position:absolute;inset:0;background:var(--bg);z-index:1}
@@ -1232,7 +1242,7 @@ body:has(#app.en-famille) #salut{display:none!important}
     document.getElementById('portailInstallation').hidden=true;
     try{sessionStorage.setItem('mon-arbre-application','1')}catch{}
     const script=document.createElement('script');
-    script.src='/arbre.js?v=5d5bec2473c19031';
+    script.src='/arbre.js?v=5eb6d1646f0b7664';
     script.onerror=()=>{
       const portail=document.getElementById('portailInstallation');
       const etat=document.getElementById('etatInstallation');
@@ -1274,7 +1284,27 @@ body:has(#app.en-famille) #salut{display:none!important}
   let demandeInstallation=null;
   let installationEnCours=false;
   let installationConfirmee=false;
-  element('ouvrirApplication').textContent=ouvrir+' Vous pourrez ensuite vous connecter.';
+  element('ouvrirDirect').onclick=element('continuerWeb').onclick=demarrerApplication;
+  const symboles={
+    ajout:'M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2M12 7v10M7 12h10',
+    partage:'M8 9H4v12h16V9h-4M12 15V2m-4 4 4-4 4 4',
+    menu:'M12 5h.1M12 12h.1M12 19h.1',
+    plus:'M5 12h.1M12 12h.1M19 12h.1',
+    accord:'m3 12 6 6L21 5',
+    ordinateur:'M3 4h18v13H3zM12 17v4m-5 0h10'
+  };
+  function dessin(nom){
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('width',28);svg.setAttribute('height',28);
+    svg.setAttribute('aria-hidden','true');
+    svg.innerHTML='<path fill="none" stroke="currentColor" stroke-width="'+(['menu','plus'].includes(nom)?4:2)+'" stroke-linecap="round" stroke-linejoin="round" d="'+symboles[nom]+'"/>';
+    return svg
+  }
+  depuisAccueil.append(dessin('ajout'),ios||android?'Ajouter sur mon téléphone':'Ajouter sur mon ordinateur');
+  function refermerAide(){
+    aideManuelle.hidden=true;depuisAccueil.setAttribute('aria-expanded','false');
+    element('facultatif').hidden=false
+  }
   function installationTerminee(){
     installationConfirmee=true;
     demandeInstallation=null;
@@ -1286,11 +1316,12 @@ body:has(#app.en-famille) #salut{display:none!important}
   }
   async function installer(){
     if(installationEnCours||installationConfirmee)return;
+    if(!aideManuelle.hidden){refermerAide();return}
     if(demandeInstallation){
       const demande=demandeInstallation;
       demandeInstallation=null;
       installationEnCours=true;
-      aideManuelle.hidden=true;
+      refermerAide();
       actions.hidden=true;
       etat.textContent='Installation en cours…';
       etat.hidden=false;
@@ -1312,35 +1343,39 @@ body:has(#app.en-famille) #salut{display:none!important}
       }
       if(installationConfirmee||demandeInstallation)return;
     }
-    let etapes;
-    if(ios){
-      etapes=['Touchez le bouton Partager (le carré avec une flèche vers le haut).',
-        'Faites défiler le menu, puis touchez « Sur l’écran d’accueil » ou « Ajouter à l’écran d’accueil ». Si vous ne trouvez pas cette option, ouvrez ce lien dans Safari et recommencez.',
-        'Si « Ouvrir comme app web » apparaît, laissez cette option activée. Touchez « Ajouter ».',
-        'Sur votre écran d’accueil, touchez l’icône Mon Arbre pour vous connecter.'];
-    }else if(android){
-      etapes=['Touchez les trois points en haut à droite du navigateur.',
-        'Choisissez « Installer l’application » ou « Ajouter à l’écran d’accueil », puis confirmez.',
-        'Ouvrez l’icône Mon Arbre pour vous connecter. Si vous ne voyez pas l’option d’installation, ouvrez ce lien dans Chrome.'];
-    }else if(/Macintosh/.test(agent)&&!/(Chrome|Edg|Firefox)/.test(agent)){
-      etapes=['Dans Safari, ouvrez le menu « Fichier ».','Choisissez « Ajouter au Dock », puis cliquez sur « Ajouter ».',ouvrir];
-    }else{
-      etapes=['Dans Chrome ou Edge, ouvrez le menu des trois points en haut à droite.',
-        'Dans Chrome, cherchez « Caster, enregistrer et partager ». Dans Edge, cherchez « Applications ».',
-        'Choisissez « Installer », puis confirmez.',ouvrir];
-    }
-    element('etapesInstallation').replaceChildren(...etapes.map(texte=>{
-      const li=document.createElement('li');
-      li.textContent=texte;
-      return li;
+    const etapes=ios?[
+      ['Dans Safari, touchez le carré avec la flèche. S’il est caché, touchez d’abord les trois points (…) puis « Partager ».','partage','Partager'],
+      ['Faites défiler le menu et touchez « Sur l’écran d’accueil ». Si cette ligne manque, cherchez-la dans « Modifier les actions » tout en bas.','ajout','Sur l’écran d’accueil'],
+      ['Si « Ouvrir comme app web » apparaît, activez-le. Touchez ensuite « Ajouter ».','accord','Ajouter']
+    ]:android?[
+      ['Dans Chrome, touchez les trois points en haut à droite.','menu','Menu'],
+      ['Touchez « Ajouter à l’écran d’accueil » ou « Installer l’application ».','ajout','Ajouter à l’écran d’accueil'],
+      ['Confirmez en touchant « Ajouter » ou « Installer ».','accord','Installer']
+    ]:mac&&!/(Chrome|Edg|Firefox)/.test(agent)?[
+      ['Dans Safari, ouvrez le menu « Fichier ».','ordinateur','Fichier'],
+      ['Cliquez sur « Ajouter au Dock », puis sur « Ajouter ».','ajout','Ajouter au Dock']
+    ]:[
+      ['Dans Chrome ou Edge, cliquez sur les trois points en haut à droite.','plus','Menu'],
+      ['Ouvrez « Caster, enregistrer et partager » dans Chrome ou « Applications » dans Edge.','ordinateur','Applications'],
+      ['Choisissez « Installer Mon Arbre » et confirmez.','ajout','Installer']
+    ];
+    etapes.push([ouvrir,'icone','Mon Arbre']);
+    element('titreInstallation').textContent=ios?'Ajouter l’icône avec Safari':'Ajouter l’icône Mon Arbre';
+    element('etapesInstallation').replaceChildren(...etapes.map(([texte,icone,nom])=>{
+      const li=document.createElement('li'),ex=document.createElement('span');
+      ex.className='exemple';ex.setAttribute('aria-hidden','true');
+      const image=icone==='icone'?element('iconeInstallation').cloneNode():dessin(icone);
+      if(icone==='icone'){image.removeAttribute('id');image.style.cssText='width:36px;height:36px;margin:0;border-radius:8px'}
+      ex.append(image,nom);li.append(texte,ex);return li
     }));
-    aideManuelle.hidden=false;
+    aideManuelle.hidden=false;depuisAccueil.setAttribute('aria-expanded','true');
+    element('facultatif').hidden=true;
+    element('titreInstallation').focus({preventScroll:true});depuisAccueil.scrollIntoView({block:'start'});
   }
   window.addEventListener('beforeinstallprompt',event=>{
     event.preventDefault();
-    if(installationConfirmee)return;
+    if(installationConfirmee||applicationLancee)return;
     demandeInstallation=event;
-    aideManuelle.hidden=true;
   });
   window.addEventListener('appinstalled',installationTerminee);
   depuisAccueil.onclick=installer;
