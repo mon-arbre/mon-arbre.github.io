@@ -36,7 +36,9 @@ function limiterListe(zone,boutons,retour){
 }
 function signalerResultats(zone,total){
   const n=zone.querySelectorAll('button:not(:disabled):not([hidden])').length;
-  annoncer(!n?zone.textContent:n===1?'Un résultat. Entrée pour ouvrir.':(n<total?n+' résultats sur '+total+'. Précisez votre recherche.':n+' résultats.')+' Tab pour choisir, Entrée pour confirmer.')
+  const tactile=matchMedia('(pointer:coarse)').matches;
+  const bilan=n<total?n+' résultats sur '+total+'. Précisez votre recherche.':n+' résultats.';
+  annoncer(!n?zone.textContent:n===1?(tactile?'Un résultat.':'Un résultat. Entrée pour ouvrir.'):bilan+(tactile?'':' Tab pour choisir, Entrée pour confirmer.'))
 }
 function validerRecherche(e,zone){
   if(e.key!=='Enter'||e.isComposing)return;
@@ -630,7 +632,7 @@ function installerNouveautes(){
       e.preventDefault();fen.querySelector('[aria-pressed=true]').focus()
     }
   }
-  function historique(filtre='Toutes',refiltrer=false){
+  function historique(filtre='Toutes',refiltrer=false,lecture=false){
     entete('Nouveautés',refiltrer);
     bouton(fen,'Revoir la visite guidée',()=>{fen.close('ouvrir');premiereVisite(true)}).id='revoirGuide';
     const barre=document.createElement('div');barre.className='filtres';fen.append(barre);
@@ -641,13 +643,25 @@ function installerNouveautes(){
     if(refiltrer)barre.querySelector('[aria-pressed=true]').focus();
     const items=filtre==='Toutes'?liste:filtre==='À lire'?nonLus():liste.filter(a=>a.groupe===filtre);
     if(items.some(a=>!lus.has(a.cle)))bouton(fen,'Tout marquer comme lu',()=>{
-      items.forEach(a=>lus.add(a.cle));sauver();historique(filtre,true)
+      items.forEach(a=>lus.add(a.cle));sauver();historique(filtre,true,true)
     });
+    if(refiltrer){
+      const bilan=document.createElement('div');
+      bilan.className='discret';bilan.setAttribute('role','status');fen.append(bilan);
+      const nombre=items.length===0?'Aucune nouveauté dans cette rubrique.':items.length===1?'Une nouveauté.':items.length+' nouveautés.';
+      setTimeout(()=>{
+        if(bilan.isConnected&&fen.open)bilan.textContent=(lecture?'Sélection marquée comme lue. ':'')+nombre
+      },180)
+    }
     if(items.length>10){
       bouton(fen,'Aller à la fin de la liste',()=>fen.lastElementChild.focus()).className='saut';
       fen.addEventListener('keydown',retourFiltres)
     }
-    if(!items.length)fen.insertAdjacentHTML('beforeend','<p>Aucune nouveauté dans cette rubrique.</p>');
+    if(!items.length){
+      const vide=document.createElement('p');vide.textContent='Aucune nouveauté dans cette rubrique.';
+      if(refiltrer)vide.setAttribute('aria-hidden','true'); // Le bilan vocal donne déjà ce message.
+      fen.append(vide)
+    }
     for(const a of items){
       const b=bouton(fen,a.titre,()=>ouvrir(a,filtre)),neuf=!lus.has(a.cle);
       b.className='avis'+(neuf?' inedit':'');
@@ -958,6 +972,7 @@ function ajusterTexte(){
   for(const b of $('recit').querySelectorAll('[data-taille]'))b.disabled=tailleTexte+Number(b.dataset.taille)>26||tailleTexte+Number(b.dataset.taille)<16
 }
 function modeRecit(i){
+  if(chapitre!==null)annoncer('');
   if(i!==null&&!notices.has(i))i=-1;
   chapitre=i;reperesRecit=null;$('app').classList.remove('sur-arbre');
   $('recit').classList.toggle('article',i>=0&&i!==null);
@@ -970,6 +985,7 @@ function modeRecit(i){
   if(!actif){cam=fit(view);moved=false;return}
   const r=DATA.recits[i];
   if(!r){
+    panneau.removeAttribute('aria-labelledby');
     sommaireRecits(panneau)
   }else{
     const [id,titre,lieu,personnes,texte,source,carte,liens=[]]=r;
@@ -981,13 +997,14 @@ function modeRecit(i){
     const illustration=carteRecit(carte)+(carte==='migration'?'<div class="trajet">Selles-sur-Nahon · Mariage en 1936<br>Jazennes · Première gérance<br>Saint-André-de-Lidon · Deuxième gérance</div>':'');
     panneau.style.setProperty('--b',heros?.col||'#ffda9d');
     panneau.innerHTML='<div class="barre"><button class="sommaire" data-index="-1">‹ Toutes les histoires</button><button data-taille="-2" aria-label="Réduire le texte">A−</button><button data-taille="2" aria-label="Agrandir le texte">A+</button></div>'+
-      '<div class="themes-article">'+notices.get(i).themes.map(t=>'<button class="theme" data-theme="'+esc(t)+'" aria-label="Toutes les histoires du thème '+esc(t)+'">'+esc(t)+'</button>').join('')+'</div><h2>'+esc(titre)+'</h2><h3>'+esc(personnes)+'</h3><small>'+esc(lieu)+'</small>'+
+      '<div class="themes-article">'+notices.get(i).themes.map(t=>'<button class="theme" data-theme="'+esc(t)+'" aria-label="Toutes les histoires du thème '+esc(t)+'">'+esc(t)+'</button>').join('')+'</div><h2 id="titreRecit">'+esc(titre)+'</h2><h3>'+esc(personnes)+'</h3><small>'+esc(lieu)+'</small>'+
       '<button id="voirGroupe" aria-controls="nomsRecit">Voir '+(participants.length>1?'les '+participants.length+' personnes':esc(nomAffiche(sujet)))+' dans l’arbre</button>'+
       '<div class="prose">'+texte.map((t,j)=>'<p>'+esc(t)+'</p>'+(!j?illustration:'')).join('')+'</div><details><summary>Sources et témoignages</summary>'+esc(source)+
       liens.map(([nom,url])=>'<a target="_blank" rel="noopener noreferrer" href="'+esc(url.startsWith('https://')?url:'https://www.geneanet.org/registres/view/'+url)+'">'+esc(nom)+' ↗</a>').join('')+
       (reperes[carte]?'<small>Fond de carte · Natural Earth via World Atlas. Repères approximatifs.</small>':'')+'</details>'+
       (pieces.length?'<details class="pieces"><summary>Actes de '+esc(nomAffiche(sujet))+'</summary>'+pieces.map(s=>'<p><b>'+esc(s.libelle)+'</b>'+copiesPubliques(s)+'</p>').join('')+'</details>':'')+
       suiteRecit(i,heros);
+    panneau.setAttribute('aria-labelledby','titreRecit');
     installerPrise(panneau,panneau.querySelector('.barre'),'Retour aux histoires')
   }
   ajusterTexte();
@@ -1032,7 +1049,11 @@ $('recit').onclick=e=>{
     Object.assign(indexRecits,{q:'',branche:'',theme:b.dataset.theme,y:0,dernier:-1});
     reprise=null;modeRecit(-1)
   }
-  else if(b.dataset.taille){tailleTexte+=+b.dataset.taille;ajusterTexte()}
+  else if(b.dataset.taille){
+    tailleTexte+=+b.dataset.taille;ajusterTexte();
+    if(b.disabled)$('recit').querySelector('[data-taille]:enabled').focus({preventScroll:true});
+    annoncer('Taille du texte : '+tailleTexte+' pixels.'+(tailleTexte===26?' Maximum atteint.':tailleTexte===16?' Minimum atteint.':''))
+  }
   else if(b.id==='surprise'){
     const libres=recitsFiltres().filter(c=>!lus.has(c.i));
     if(!libres.length)return;
