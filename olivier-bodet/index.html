@@ -527,7 +527,7 @@ nav button{padding:0 6px;font-size:12px}
 <button id="acteFermer" aria-label="Fermer l’acte" autofocus>×</button></nav>
 <div id="etatActe" role="status"></div><div id="cadreActe" tabindex="0"><img id="imageActe" alt="Copie numérisée de l’acte"></div>
 </dialog>
-<dialog id="candidature" aria-labelledby="pisteTitre" aria-describedby="pisteAvis">
+<dialog id="candidature" closedby="any" aria-labelledby="pisteTitre" aria-describedby="pisteAvis">
   <header><div class="kicker">Piste à confirmer</div><h2 id="pisteTitre" tabindex="-1" autofocus></h2>
     <button id="pisteFermer" aria-label="Fermer le dossier">×</button></header>
   <div id="pisteAvis"></div>
@@ -701,10 +701,10 @@ html:not(.entree-prete) #accueil:not([open]) .centre>:not(.marque){visibility:hi
 @media(min-width:840px){#invitation{right:25px;left:auto;bottom:30px}}
 @media(prefers-reduced-motion:no-preference){#invitation[open]{animation:invite .32s ease-out both}@keyframes invite{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}}
 </style>
-<dialog id="invitation" aria-labelledby="titreInvitation" aria-describedby="texteInvitation">
+<dialog id="invitation" closedby="any" aria-labelledby="titreInvitation" aria-describedby="texteInvitation">
 <h2 id="titreInvitation" tabindex="-1" autofocus>Un coup de main pour améliorer Mon Arbre ?</h2>
 <p id="texteInvitation">Votre nom sera mémorisé pour améliorer l’expérience.</p>
-<form method="dialog"><button value="oui">OK</button></form>
+<form method="dialog"><button value="non">Plus tard</button><button value="oui">OK</button></form>
 </dialog>
 <main id="portailInstallation" hidden>
 <section tabindex="-1" aria-labelledby="titrePortailInstallation">
@@ -1145,7 +1145,10 @@ body:has(#app.en-famille) #salut{display:none!important}
 #journal button{background:#22483c;border-radius:10px;color:inherit;font:inherit;font-size:14px;min-height:40px;height:auto;padding:9px 12px;white-space:normal}
 #journal button:hover,#journal button[aria-pressed=true],#journal #decouvrirActus{background:#ffdfa3;color:#12382d}
 #journal #fermerActus{float:right;font-size:22px;line-height:1;margin-left:8px}
-#journal .filtres{display:flex;flex-wrap:wrap;gap:5px;margin:14px 0}
+#journal .filtres{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+#journal button:focus-visible,#invitation button:focus-visible{outline:3px solid white;outline-offset:2px}
+#journal .filtres [aria-pressed=true]{text-decoration:underline;text-underline-offset:3px}
+#journal{overscroll-behavior:contain;touch-action:pan-y pinch-zoom}
 #journal .filtres button{padding:7px;font-size:13px}
 #journal .avis{display:block;width:100%;margin:7px 0;text-align:left;line-height:1.4;overflow-wrap:anywhere}
 #journal small{display:block;font-size:12px;opacity:.85;margin-bottom:4px}
@@ -1153,7 +1156,7 @@ body:has(#app.en-famille) #salut{display:none!important}
 #journal .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
 </style>
 <div id="app">
-<dialog id="journal" aria-labelledby="titreActus"></dialog>
+<dialog id="journal" closedby="any" aria-labelledby="titreActus"></dialog>
 <div id="modes" role="group" aria-label="Rubriques">
 <button id="e-arbre" aria-pressed="true"><svg aria-hidden="true" class="rub-icone" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="19" r="2"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><path d="M5 7v2q0 3 3 3h8q3 0 3-3V7M12 12v5"/></svg>Arbre</button>
 <button id="e-lieux" aria-pressed="false"><svg aria-hidden="true" class="rub-icone" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 10c0 5-7.5 12-7.5 12S4.5 15 4.5 10a7.5 7.5 0 1 1 15 0Z"/><circle cx="12" cy="10" r="2.6"/></svg>Lieux</button>
@@ -1242,7 +1245,7 @@ body:has(#app.en-famille) #salut{display:none!important}
     document.getElementById('portailInstallation').hidden=true;
     try{sessionStorage.setItem('mon-arbre-application','1')}catch{}
     const script=document.createElement('script');
-    script.src='/arbre.js?v=a0c87ba6db63b516';
+    script.src='/arbre.js?v=6e4486821642ac73';
     script.onerror=()=>{
       const portail=document.getElementById('portailInstallation');
       const etat=document.getElementById('etatInstallation');
