@@ -525,6 +525,7 @@ nav button{padding:0 6px;font-size:12px}
 <button id="actePage">Page entière</button><button id="acteReel">100 %</button>
 <a id="acteSeul" target="_blank" rel="noopener noreferrer">Image seule ↗</a>
 <button id="acteFermer" aria-label="Fermer l’acte" autofocus>×</button></nav>
+<details id="texteActe"><summary>Lire les informations de l’acte</summary><div id="infosActe" role="region" aria-label="Informations relevées" tabindex="0"></div></details>
 <div id="etatActe" role="status"></div><div id="cadreActe" tabindex="0"><img id="imageActe" alt="Copie numérisée de l’acte"></div>
 </dialog>
 <dialog id="candidature" closedby="any" aria-labelledby="pisteTitre" aria-describedby="pisteAvis">
@@ -954,14 +955,14 @@ body:has(#app.en-famille) #salut{display:none!important}
  #app.geo #geoControls,#app.geo #filtre,#app.geo #libreFiltre{top:calc(10px + var(--haut-tel))}
  #app.geo #recit{top:calc(9px + var(--haut-tel));bottom:var(--bottom)}
  #app.geo #commune:is([data-vue=liste],.grande){top:calc(9px + var(--haut-tel))}
- #app.geo #commune .barre,#app.geo #recit.article .barre{padding-top:19px;touch-action:none}
+ #app.geo #commune .barre,#app.geo #recit.article .barre{padding-top:28px;touch-action:none}
  #app:not(.playing) #card .prise,#app.geo #commune .prise,#app.geo #recit .prise,#app #lines .prise{
    position:absolute;display:grid;place-items:center;top:0;left:50%;transform:translateX(-50%);width:45%;height:28px;min-height:0;margin:0;padding:0;
    background:none;border:0;border-radius:0;cursor:ns-resize;touch-action:none;z-index:2
  }
  #app .prise:before{content:"";border-radius:8px;width:40px;height:4px;background:#95b3a5}
  #app #card .prise:before{background:#92a69a}
- #app #commune .barre .prise,#app #recit.article .barre .prise{height:22px}
+ #app #commune .barre .prise,#app #recit.article .barre .prise{height:28px}
  #explorer,#tour{touch-action:pan-x}
  #app .en-main{user-select:none;transition:none!important}
  #app.geo #commune.en-main{top:auto}
@@ -1153,11 +1154,74 @@ body:has(#app.en-famille) #salut{display:none!important}
 #journal .avis{display:block;width:100%;margin:7px 0;text-align:left;line-height:1.4;overflow-wrap:anywhere}
 #journal small{display:block;font-size:12px;opacity:.85;margin-bottom:4px}
 #journal .inedit{border-left:3px solid #ffbc83}
+/* Accès direct au clavier et lecture des relations. */
+.discret,.saut:not(:focus){position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;overflow:hidden;clip-path:inset(50%);white-space:nowrap;padding:0!important}
+#app .saut:focus{position:fixed;inset:8px auto auto 8px;z-index:100;max-width:calc(100vw - 16px);background:#ffdfa3;color:#092019;white-space:normal}
+#journal .saut:focus{position:static}
+#app:is(.playing,.geo,.en-famille,.reading) #allerProches,#app:has(#lines:not([hidden])) #allerProches{display:none}
+#app :is(#q,#montrerPistes,#f-nom,#lq,#chercheLieu),#recit :is(input,select){border-color:#769e8e}
+#app #nav details div{width:min(235px,88vw);overflow:auto}
+#nav #ouvrirProches{color:#ffdfa3;border-top:1px solid #769e8e;white-space:normal;text-align:left}
+#prochesTexte{width:min(94vw,470px);max-height:90dvh;overflow:auto;overscroll-behavior:contain;background:#0d3027;color:#f3f6ea;border:1px solid #769e8e;border-radius:20px;padding:20px;margin:auto;overflow-wrap:anywhere}
+#prochesTexte::backdrop{background:#031610ad}
+#prochesTexte h2{font:normal 1.6rem/1.25 Georgia;margin:6px 50px 20px 0}
+#prochesTexte h3{font-size:1rem;color:#ffdfa3;margin:18px 0 4px}
+#prochesTexte button{background:#22483c;padding:10px;text-align:left;white-space:normal;min-height:44px}
+#prochesTexte button:hover{background:#365e50}
+#liensProches button{display:block;width:100%;margin:6px 0}
+#fermerProches{float:right;min-width:44px;text-align:center!important;font-size:1.35rem}
+#texteActe{flex:none;background:#183c30;padding:0 14px;color:white}
+#texteActe summary{cursor:pointer;padding:10px;min-height:44px;text-align:center}
+#infosActe{max-width:65ch;max-height:24dvh;overflow:auto;overscroll-behavior:contain;margin:auto;overflow-wrap:anywhere}
+#app #f-cases .pers:focus-visible{opacity:1!important;outline:4px solid #ffe098;outline-offset:3px}
+#app #card #person:focus-visible{outline-color:#165542}
+#app #hits>button:focus-visible,#app #ll>button:focus-visible,#app #f-resultats>button:focus-visible{outline:3px solid #ffda91;outline-offset:-3px}
+#app #modes button[aria-pressed=true]{font-weight:600}
+#app #modes .discret{font-size:inherit}
+#app #modes #e-histoires{overflow:hidden}
+#app #modes #e-histoires .discret{left:0;top:0}
+#app #nav summary:focus-visible,#app #tools :focus-visible{outline:3px solid #ffda91;outline-offset:1px}
+#app #tools[inert]{visibility:hidden}
+#app #nav details div button{white-space:normal;overflow-wrap:anywhere}
+#app #nav summary,#app #fratries,#app #tour,#app #all{white-space:normal;overflow-wrap:anywhere;height:auto}
+@media(max-width:760px) and (min-height:551px){
+ #app:not(.geo) #tools #fratries{max-width:44vw}
+ #app:not(.geo) #tools #z{flex:none;max-width:58%}
+ #app:not(.geo) #tools #z button{min-width:34px}
+ #app:not(.geo) #tools #z #all{max-width:28vw}
+ #app:not(.playing) #modes button[id^="e-"]{white-space:normal;overflow-wrap:anywhere}
+ #app.grandsCaracteres{--socle:calc(106px + env(safe-area-inset-bottom,0px))}
+ #app.grandsCaracteres:not(.playing) #modes{display:grid;grid-template-columns:1fr 1fr 44px;grid-template-rows:1fr 1fr;gap:1px}
+ #app.grandsCaracteres #modes .rub-icone{display:none}
+ #app.grandsCaracteres #modes #cloche{grid-column:3;grid-row:1}
+ #app.grandsCaracteres #modes #depart{grid-column:3;grid-row:2}
+ #app.grandsCaracteres #nav summary svg{display:none}
+ #app.grandsCaracteres:not(.geo) #tools{flex-wrap:wrap;gap:3px;justify-content:center}
+ #app.grandsCaracteres:not(.geo) #tools #z{max-width:100%}
+ #app.grandsCaracteres:not(.geo) #tools #z #all{max-width:none}
+ #app.grandsCaracteres #card{overflow:auto}
+ #app.grandsCaracteres #card>*{flex:none}
+ #app.grandsCaracteres #card .body{overflow:visible}
+ #app.grandsCaracteres #find{grid-template-columns:minmax(0,1fr) auto}
+ #app.grandsCaracteres #find button{white-space:normal}
+}
+@media(forced-colors:active){
+ #app :focus-visible{outline:3px solid Highlight!important}
+ #app button{border:1px solid ButtonText}
+ #app button[aria-pressed=true]{border:3px double Highlight}
+}
 #journal .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
 </style>
-<div id="app">
+<div id="app" role="main" aria-label="Mon Arbre">
+<button class="saut" id="allerContenu">Aller au contenu de la rubrique</button>
+<button class="saut" id="allerProches" aria-haspopup="dialog">Parcourir les proches</button>
+<dialog id="prochesTexte" closedby="any" aria-labelledby="titreProches">
+<button id="fermerProches" aria-label="Fermer les proches">×</button>
+<h2 id="titreProches" tabindex="-1"></h2><div id="liensProches"></div>
+</dialog>
+<div id="annonce" class="discret" role="status" aria-atomic="true"></div>
 <dialog id="journal" closedby="any" aria-labelledby="titreActus"></dialog>
-<div id="modes" role="group" aria-label="Rubriques">
+<div id="modes" role="navigation" aria-label="Rubriques">
 <button id="e-arbre" aria-pressed="true"><svg aria-hidden="true" class="rub-icone" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="19" r="2"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><path d="M5 7v2q0 3 3 3h8q3 0 3-3V7M12 12v5"/></svg>Arbre</button>
 <button id="e-lieux" aria-pressed="false"><svg aria-hidden="true" class="rub-icone" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 10c0 5-7.5 12-7.5 12S4.5 15 4.5 10a7.5 7.5 0 1 1 15 0Z"/><circle cx="12" cy="10" r="2.6"/></svg>Lieux</button>
 <button id="e-histoires" aria-pressed="false"><svg aria-hidden="true" class="rub-icone" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6Q8 3 2 4.5v14Q8 17 12 20q4-3 10-1.5v-14Q16 3 12 6Zm0 0v14"/></svg>Histoires</button>
@@ -1187,7 +1251,8 @@ body:has(#app.en-famille) #salut{display:none!important}
 
 <div id="geoControls" hidden><div><button id="v-carte" aria-pressed="true">Carte</button><button id="v-branches" aria-pressed="false">Par branche</button></div></div><select id="filtre" hidden aria-label="Parcours affichés"></select><span id="libreFiltre" aria-hidden="true"></span>
 <p id="lieuxVides" role="status" hidden>Aucun lieu à afficher pour votre parenté.</p>
-<canvas id="carte" hidden role="img" aria-label="Carte des communes de la famille"></canvas>
+<canvas id="carte" hidden role="img" aria-label="Carte des communes de la famille" aria-describedby="resumeCarte"></canvas>
+<div id="resumeCarte" role="status" class="discret"></div>
 <div id="temps" hidden><button id="rejouer" aria-label="Rejouer les parcours dans le temps">▶ Rejouer</button><input id="an" type="range" aria-label="Année"><span id="annee">Toutes dates</span><span id="instant" role="status"></span></div>
 <button id="explorer" hidden aria-controls="commune"></button>
 <div id="lots" role="group" aria-label="Groupes de la carte" hidden></div>
@@ -1197,9 +1262,10 @@ body:has(#app.en-famille) #salut{display:none!important}
 </div>
 <aside id="recit" hidden aria-label="Histoires de famille" tabindex="-1"></aside>
 <div id="repere" hidden></div>
-<canvas id="c" tabindex="0" role="img" aria-label="Arbre généalogique. Flèches pour se déplacer, plus et moins pour zoomer, zéro pour tout voir."></canvas>
+<canvas id="c" tabindex="0" role="img" aria-describedby="aideDessin" aria-label="Arbre généalogique. Flèches pour se déplacer, plus et moins pour zoomer, zéro pour tout voir."></canvas>
+<span hidden id="aideDessin">Dans le menu des vues, choisissez Parcourir les proches pour explorer les liens sans le dessin.</span>
 <div id="find"><input id="q" type="search" autocomplete="off" placeholder="Nom, lieu ou année" aria-label="Chercher un nom, un lieu, une année"><button id="montrerPistes" aria-pressed="false" aria-controls="c lines" aria-label="Afficher les pistes" title="Afficher les pistes"><svg aria-hidden="true" class="" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M6 15.5v-1A3 3 0 0 1 9 11.5h6a3 3 0 0 0 3-3"/></svg>Pistes</button><div id="hits"></div></div>
-<section id="card" hidden aria-live="polite" aria-labelledby="person"></section>
+<section id="card" hidden aria-labelledby="person"></section>
 <section id="journey" hidden aria-label="Au fil des générations">
   <div id="progress"></div>
   <div id="chapter" class="kicker"></div>
@@ -1211,17 +1277,17 @@ body:has(#app.en-famille) #salut{display:none!important}
 </section>
 <div id="tools"><canvas id="m" aria-hidden="true"></canvas>
 <button id="fratries" aria-pressed="false" aria-controls="c"><svg aria-hidden="true" class="" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7.5" r="3.5"/><path d="M2 20v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M16 4a3.5 3.5 0 0 1 0 7m2 3a5 5 0 0 1 4 5v1"/></svg>Frères et sœurs</button>
-<button id="tour" aria-haspopup="dialog" aria-expanded="false">Remonter une lignée</button>
+<button id="tour" aria-controls="lines" aria-expanded="false">Remonter une lignée</button>
 <div id="z"><button id="out" aria-label="Dézoomer">−</button><button id="in" aria-label="Zoomer">+</button><button id="all" style="width:auto;font-size:15px;padding:0 12px">Tout voir</button></div>
-<button id="pistesAlgerie" hidden aria-controls="lines" aria-haspopup="dialog"></button></div>
-<section id="lines" role="dialog" aria-labelledby="lines-title" hidden>
-  <h2 id="lines-title">Quelle lignée suivre ?</h2><button id="lx" aria-label="Fermer">×</button>
+<button id="pistesAlgerie" hidden aria-controls="lines"></button></div>
+<section id="lines" role="region" aria-labelledby="lines-title" hidden>
+  <h2 id="lines-title" tabindex="-1">Quelle lignée suivre ?</h2><button id="lx" aria-label="Fermer">×</button>
   <div id="choixLignee" role="group" aria-label="Choisir la destination" hidden>
     <button id="parNom" aria-pressed="true">Par nom</button>
     <button id="parPersonne" aria-pressed="false">Par personne</button>
   </div>
   <input id="lq" type="search" autocomplete="off" placeholder="Filtrer les noms" aria-label="Filtrer les noms de famille">
-  <div id="ll"></div>
+  <button class="saut" id="sautListe">Quitter la liste</button><div id="ll"></div>
   <div id="detailLignee" hidden>
     <div><button id="retourAncetres">← Ancêtres</button><button id="autreChemin" hidden></button></div>
     <ol id="etapesLignee" tabindex="0" aria-label="Chemin de filiation"></ol>
@@ -1245,7 +1311,7 @@ body:has(#app.en-famille) #salut{display:none!important}
     document.getElementById('portailInstallation').hidden=true;
     try{sessionStorage.setItem('mon-arbre-application','1')}catch{}
     const script=document.createElement('script');
-    script.src='/arbre.js?v=b3c2820d18ed1627';
+    script.src='/arbre.js?v=91a05149be423c32';
     script.onerror=()=>{
       const portail=document.getElementById('portailInstallation');
       const etat=document.getElementById('etatInstallation');

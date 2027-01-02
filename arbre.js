@@ -9,6 +9,45 @@ function observer(action){const o=new ResizeObserver(action);observateurs.push(o
 const $=i=>document.getElementById(i),TAU=Math.PI*2,clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,mix=(a,b,t)=>a+(b-a)*t;
 const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let delaiAnnonce;
+function annoncer(texte){
+  clearTimeout(delaiAnnonce);
+  const zone=$('annonce');zone.textContent='';
+  if(texte)delaiAnnonce=setTimeout(()=>zone.textContent=texte,220)
+}
+function limiterListe(zone,boutons,retour){
+  const lot=30;
+  if(boutons.length<=lot)return;
+  let n=0;
+  const suite=document.createElement('button'),debut=document.createElement('button');
+  debut.textContent='↑ Retour aux filtres';
+  debut.onclick=e=>{e.stopPropagation();retour.focus();retour.scrollIntoView({block:'nearest'})};
+  function ajouter(){
+    const avant=n;
+    n=Math.min(n+lot,boutons.length);
+    for(let i=avant;i<n;i++)boutons[i].hidden=false;
+    suite.hidden=n===boutons.length;
+    suite.textContent='Afficher la suite · '+n+' sur '+boutons.length;
+    if(avant)boutons[avant].focus()
+  }
+  suite.onclick=e=>{e.stopPropagation();ajouter()};
+  for(const b of boutons)b.hidden=true;
+  zone.append(suite,debut);ajouter()
+}
+function signalerResultats(zone,total){
+  const n=zone.querySelectorAll('button:not(:disabled):not([hidden])').length;
+  annoncer(!n?zone.textContent:n===1?'Un résultat. Entrée pour ouvrir.':(n<total?n+' résultats sur '+total+'. Précisez votre recherche.':n+' résultats.')+' Tab pour choisir, Entrée pour confirmer.')
+}
+function validerRecherche(e,zone){
+  if(e.key!=='Enter'||e.isComposing)return;
+  e.preventDefault();
+  const choix=zone.querySelectorAll('button:not(:disabled):not([hidden])');
+  if(choix.length===1)choix[0].click();
+  else if(choix.length)choix[0].focus()
+}
+function ignorerRaccourci(e){return e.ctrlKey||e.metaKey||e.altKey||e.isComposing}
+function masquerSalut(){if($('salut'))$('salut').hidden=true}
+for(const type of ['pointerdown','keydown','wheel'])$('app').addEventListener(type,masquerSalut,{capture:true,passive:true});
 // Le pincement arrive en pixels avec Ctrl dans Chromium, en échelle cumulée
 // avec les événements gesture de Safari. Ne pas lisser un geste déjà continu.
 function gestesZoom(zone,zoom,glisser,signal){
@@ -22,7 +61,8 @@ function gestesZoom(zone,zoom,glisser,signal){
   };
   zone.addEventListener('wheel',e=>{
     const mode=e.deltaMode,dy=e.deltaY,dx=e.deltaX;
-    if(e.ctrlKey||e.metaKey){
+    if(e.metaKey||e.ctrlKey&&e.deltaMode!==0)return;
+    if(e.ctrlKey){
       e.preventDefault();
       if(!echelle&&dy)zoom(Math.exp(-clamp(dy*(mode?16:1),-70,70)*.01),...position(e),false);
       return
@@ -585,6 +625,11 @@ function installerNouveautes(){
       consulterActe(a.acte,a.titre)
     }else voirMembre(a.id)
   }
+  function retourFiltres(e){
+    if(e.ctrlKey&&e.key==='Home'&&fen.querySelector('[aria-pressed=true]')){
+      e.preventDefault();fen.querySelector('[aria-pressed=true]').focus()
+    }
+  }
   function historique(filtre='Toutes',refiltrer=false){
     entete('Nouveautés',refiltrer);
     bouton(fen,'Revoir la visite guidée',()=>{fen.close('ouvrir');premiereVisite(true)}).id='revoirGuide';
@@ -598,6 +643,10 @@ function installerNouveautes(){
     if(items.some(a=>!lus.has(a.cle)))bouton(fen,'Tout marquer comme lu',()=>{
       items.forEach(a=>lus.add(a.cle));sauver();historique(filtre,true)
     });
+    if(items.length>10){
+      bouton(fen,'Aller à la fin de la liste',()=>fen.lastElementChild.focus()).className='saut';
+      fen.addEventListener('keydown',retourFiltres)
+    }
     if(!items.length)fen.insertAdjacentHTML('beforeend','<p>Aucune nouveauté dans cette rubrique.</p>');
     for(const a of items){
       const b=bouton(fen,a.titre,()=>ouvrir(a,filtre)),neuf=!lus.has(a.cle);
@@ -606,9 +655,10 @@ function installerNouveautes(){
       info.textContent=(neuf?'À lire · ':'')+new Date(a.jour+'T12:00:00').toLocaleDateString('fr-FR')+' · '+types[a.type]+(a.niveau?' · Génération +'+a.niveau:'');
       b.prepend(info)
     }
+    limiterListe(fen,[...fen.querySelectorAll('.avis')],barre.querySelector('[aria-pressed=true]'))
   }
   cloche.onclick=()=>historique();fen.onkeydown=e=>e.stopPropagation();
-  fen.onclose=()=>{if(!fen.open&&!fen.returnValue)cloche.focus({preventScroll:true})};
+  fen.onclose=()=>{if(!fen.open&&!fen.returnValue&&[document.body,cv,cloche].includes(document.activeElement))cloche.focus({preventScroll:true})};
   sauver();
   if(!recentes.length)return false;
   entete('Du nouveau dans votre famille');
@@ -1842,6 +1892,8 @@ function montrerLieux(){
     rects();return
   }
   $('geoControls').hidden=!lieux||!communes.length;cc.hidden=!carte;$('temps').hidden=!trajets;$('filtre').hidden=!carte;$('filtre').value=choix.id;
+  const resume=!lieux?'':trajets?choix.nom+' · '+choix.liste.length+' parcours. Ouvrez un parcours pour lire les étapes dans l’ordre.':communes.length+' communes. Choisissez un lieu pour lire les événements.';
+  if($('resumeCarte').textContent!==resume)$('resumeCarte').textContent=resume;
   $('libreFiltre').textContent=choix.nom+' · '+(choix.id==='communes'?communes.length:choix.liste.length);
   $('v-carte').setAttribute('aria-pressed',carte);$('v-branches').setAttribute('aria-pressed',!carte);
   if(lieux){cv.tabIndex=carte?-1:0;cv.setAttribute('aria-hidden',String(carte))}
@@ -1900,7 +1952,7 @@ function ficheTrajet(t){
   const histoire=catalogue.find(c=>c.participants.includes(t.d.id))?.i??-1;
   const faits=(t.d.faits||[]).filter(f=>['migration','statut_historique'].includes(f.type));
   return '<h2>'+esc(t.nom)+'</h2><small>'+(t.genre==='contraint'&&t.suite[0].c.nom==='Afrique'?'Naissance en Afrique':(t.genre==='contraint'&&t.ok<2?(t.ok?'Déplacement en esclavage à confirmer':'Hypothèse de déplacement en esclavage'):GENRES[t.genre]))+'<br>'+(t.d===lecteur?'Profil sélectionné':lecteur===origineArbre&&t.p?'Ancêtre direct':'Parenté')+(lecteur===origineArbre&&(t.p||P[t.kin.i]).g>=2?' · Branche '+esc(REG[(t.p||P[t.kin.i]).q].n):'')+(t.ok===2?'':t.ok?' · à confirmer':' · hypothèse')+'</small>'+
-    '<ol>'+t.etapes.map((e,j)=>{const neuf=!j||e.c!==t.etapes[j-1].c;
+    '<ol aria-label="Étapes du parcours dans l’ordre chronologique">'+t.etapes.map((e,j)=>{const neuf=!j||e.c!==t.etapes[j-1].c;
       return '<li class="'+(neuf?'neuf':'')+'">'+(neuf?'<b>'+esc(nomLieu(e.c))+(e.c.nom==='Afrique'?', lieu exact inconnu':'')+'</b>':'')+'<span>'+esc(e.quoi)+(e.date?' · '+esc(e.date):'')+'</span></li>'}).join('')+'</ol>'+
     (t.d.id==='mohammed'?'<p><b>Tunis · date inconnue</b><br>La famille évoque un séjour à Tunis. Sa place dans le parcours reste inconnue.</p>':'')+
     (t.service?'<h3>Service militaire</h3><small>'+esc(t.service[0])+'</small><ol>'+t.service.slice(1).map(s=>'<li><span>'+esc(s)+'</span></li>').join('')+'</ol>':'')+
@@ -2836,9 +2888,14 @@ function installerFamille(plan,tous=false){
  }
  function refreshCards(ids){
   const keep=new Set(ids);
+  if(ordreClavier)for(const i of ordreClavier)keep.add(i);
+  // Ne pas retirer le bouton actif pendant un déplacement ou une transition.
+  if(cards.contains(document.activeElement))keep.add(+document.activeElement.dataset.n);
+  if(retourFamille?.matches('.pers'))keep.add(+retourFamille.dataset.n);
   for(let i of visible)if(!keep.has(i)){cache.get(i).remove();visible.delete(i)}
   for(let i of keep){
    const b=item(i);
+   b.tabIndex=ordreClavier&&!ordreClavier.has(i)?-1:0;
    if(!visible.has(i)){visible.add(i);cards.append(b)}
    b.classList.toggle('sel',i===selId);
    b.classList.toggle('trajet',selId>=0&&focusSet.has(i));
@@ -3047,6 +3104,12 @@ function installerFamille(plan,tous=false){
    c.fillRect(left,top,right-left,bottom-top);c.strokeRect(left,top,right-left,bottom-top)
  }
 
+ let retourFamille=null;
+ function fermerDepuisFiche(){
+   closeDetails();
+   const cible=retourFamille?.isConnected?retourFamille:box;
+   retourFamille=null;cible.focus({preventScroll:true})
+ }
  function closeDetails(){
    interrompre();selId=-1;afficherChemin(-1);selectBranch(-1);card.hidden=true;card.replaceChildren();invalidate()
  }
@@ -3105,6 +3168,7 @@ function installerFamille(plan,tous=false){
      let min=Infinity;
      for(const j of shown){const d=Math.hypot(xs[j]-cx,ys[j]-cy);if(d<min){start=j;min=d}}
    }
+   if(selId<0)retourFamille=cards.contains(document.activeElement)?document.activeElement:document.activeElement===search||list.contains(document.activeElement)?search:box;
    selId=i;afficherChemin(i);selectBranch(i);
    const p=people[i],direct=ancetreParId.get(p.id);
    let markup=direct?portrait(direct):portraitProche(ME,p);
@@ -3135,7 +3199,7 @@ function installerFamille(plan,tous=false){
      }).join(' → '):'Aucun chemin renseigné depuis '+esc(short(root))+'.';
      body.insertAdjacentHTML('afterbegin','<div class="f-lien"><b>'+titre+'</b><small>'+info+'</small>'+(routeEdges.some(s=>s.style===1)?'<small>Pointillés · filiation à vérifier</small>':'')+'</div>')
    }
-   preparerPortrait();card.hidden=false;body.scrollTop=0;
+   preparerPortrait(p);card.hidden=false;body.scrollTop=0;
    if(travel)traverser(start,i);else jump(...cadrage(i));
    $('x').focus({preventScroll:true})
  }
@@ -3143,14 +3207,14 @@ function installerFamille(plan,tous=false){
    if($('famille').hidden)return;
    const b=e.target.closest('button');if(!b)return;
    if(b.dataset.parcours||b.hasAttribute('data-piste')){rubriqueVers('arbre');return}
-   if(b.id==='x'){e.stopImmediatePropagation();closeDetails();box.focus();return}
+   if(b.id==='x'){e.stopImmediatePropagation();fermerDepuisFiche();return}
    if(b.hasAttribute('data-i')||b.hasAttribute('data-proche')){
      e.stopImmediatePropagation();remember();
      const i=b.hasAttribute('data-proche')?Number(b.dataset.proche):index.get(b.dataset.kin||P[b.dataset.i]?.id);
      details(i)
    }
  },{capture:true,signal:duree.signal});
- function dismiss(){search.value='';list.hidden=true;list.replaceChildren()}
+ function dismiss(){search.value='';list.hidden=true;list.replaceChildren();annoncer('')}
  function results(){
    const terms=norm(search.value.trim()).split(/\s+/).filter(Boolean);
    const hits=(terms.length?allIds:[...shown]).filter(i=>terms.every(t=>keys[i].includes(t)));
@@ -3159,11 +3223,11 @@ function installerFamille(plan,tous=false){
     let d=people[i],hint=[yrs(d),!d.vivant&&d.naissance?.lieu,parents[i].map(j=>short(j)).join(' et ')].filter(Boolean).join(' · ');
     return '<button data-n="'+i+'">'+esc(names[i])+'<small>'+(shown.has(i)?'':'Toute la famille · ')+esc(hint)+'</small></button>'
    }).join('')||'<button disabled>Aucune personne trouvée</button>';
-   list.hidden=false;list.scrollTop=0
+   list.hidden=false;list.scrollTop=0;signalerResultats(list,hits.length)
  }
  search.oninput=results;search.onfocus=()=>{if(search.value)results()};
- search.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();list.querySelector('[data-n]')?.click()}};
- list.onclick=e=>{const b=e.target.closest('button[data-n]');if(!b)return;remember();dismiss();search.blur();details(+b.dataset.n,true)};
+ search.onkeydown=e=>validerRecherche(e,list);
+ list.onclick=e=>{const b=e.target.closest('button[data-n]');if(!b)return;remember();dismiss();search.focus({preventScroll:true});details(+b.dataset.n,true)};
  $('f-tout').onclick=()=>{remember();closeDetails();full()};
  $('f-moi').onclick=()=>{remember();closeDetails();home()};
  $('f-retour').onclick=()=>{const v=saved.pop();if(!v)return;closeDetails();jump(...v);$('f-retour').hidden=!saved.length};
@@ -3232,6 +3296,34 @@ function installerFamille(plan,tous=false){
      jump(...(i>=0?points[i]:pt),i>=0&&(k>.08||directs.has(i))?.79:Math.min(.8,k*3.2));return}
    if(i>=0){remember();details(i)}else closeDetails()
  };
+ // Tenir les cartes au clavier hors des bandes recouvertes par les commandes.
+ let navigationClavier=false,ordreClavier=null;
+ function libererOrdre(){
+   if(!ordreClavier)return;
+   ordreClavier=null;invalidate()
+ }
+ // Lors du recadrage, Tab continue parmi les cartes de départ sans ajouter
+ // les nouveaux voisins à chaque pas. La recherche reste atteignable.
+ box.addEventListener('focusout',e=>{
+   if(!box.contains(e.relatedTarget)&&!card.contains(e.relatedTarget))libererOrdre()
+ },{signal:duree.signal});
+ box.addEventListener('pointerdown',()=>{navigationClavier=false;libererOrdre()},{capture:true,signal:duree.signal});
+ box.addEventListener('keydown',e=>{if(e.key==='Tab')navigationClavier=true},{capture:true,signal:duree.signal});
+ cards.addEventListener('focusin',e=>{
+   const b=e.target.closest('.pers');if(!b||!navigationClavier&&!b.matches(':focus-visible'))return;
+   const i=+b.dataset.n;
+   ordreClavier??=new Set(visible);
+   interrompre();box.scrollTop=box.scrollLeft=0;
+   const [x,y]=screen(i),haut=Math.max(80,search.getBoundingClientRect().bottom+24);
+   const bas=h-(telPortrait()?155:110);
+   const r=b.getBoundingClientRect();
+   if(x<155*k+12||x>w-155*k-12||y<haut+62*k||y>bas-62*k||!card.hidden||!b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))){
+     if(!card.hidden)closeDetails();
+     k=Math.min(Math.max(k,.48),(w-32)/282,Math.max(.48,(bas-haut)/130));
+     cx=xs[i];cy=ys[i]-(haut+bas-h)/2/vertical();
+     invalidate()
+   }
+ },{signal:duree.signal});
  cards.onclick=e=>{if(e.detail===0&&e.target.closest('[data-n]'))details(+e.target.closest('[data-n]').dataset.n)};
  gestesZoom(box,(f,u,v,cran)=>{
    selectBranch(selId);
@@ -3243,10 +3335,10 @@ function installerFamille(plan,tous=false){
  ecouterFamille('keydown',e=>{
    if($('famille').hidden||document.querySelector('dialog[open]'))return;
    if(e.key==='Escape'){
-     if(!list.hidden){dismiss();search.blur()}else if(selId>=0){closeDetails();box.focus()}else if(k<.46&&hot>=0)selectBranch(-1);else familleFermer();
+     if(!list.hidden){dismiss();search.blur()}else if(selId>=0){fermerDepuisFiche()}else if(k<.46&&hot>=0)selectBranch(-1);else familleFermer();
      return
    }
-   if(e.target===search||card.contains(e.target))return;
+   if(ignorerRaccourci(e)||!(e.target===box||cards.contains(e.target)))return;
    if(e.key==='/'){e.preventDefault();search.focus();return}
    if(e.key==='0')$('f-tout').click();
    if(['+','=','-'].includes(e.key))scaleAt(w/2,h/2,k*(e.key==='-'?1/1.25:1.25));
@@ -4037,6 +4129,20 @@ function consulterActe(id,titre){
   $('acteSeul').href=url;
   $('etatActe').textContent='Chargement de l’acte…';
   $('acteTaux').textContent='';
+  const sources=[];
+  for(const d of DATA.personnes)for(const source of d.sources||[]){
+    if(!source.planches?.includes(id))continue;
+    const n=source.planches.indexOf(id)+1;
+    sources.push([nomAffiche(d),source.libelle,source.cote,source.planches.length>1?'Vue '+n+' sur '+source.planches.length:'',source.credit].filter(Boolean).join(' · '))
+  }
+  const description=titre||sources[0]||'Document d’archives';
+  lecteurActe.setAttribute('aria-label','Lecture de l’acte · '+description);
+  imageActe.alt='Copie numérisée · '+description;
+  $('texteActe').open=false;
+  $('infosActe').replaceChildren();
+  for(const ligne of new Set([...(sources.length?sources:[description]),'Ces indications proviennent des fiches. Aucune transcription intégrale n’est fournie dans ce lecteur.'])){
+    const p=document.createElement('p');p.textContent=ligne;$('infosActe').append(p)
+  }
   imageActe.style.width='0px';
   lecteurActe.showModal();
   imageActe.dataset.titre=titre||'Document';
@@ -4567,19 +4673,32 @@ function portrait(p,proche){
     (preuves?'<h3 class="dates-fiche">Dates, actes et autres indices</h3>'+preuves:'')+
     fichesGeneanet(d)+sourcesPour(d)+relevesPour(d)+'</div>'
 }
+let retourArbre=null;
+function fermerPortrait(){
+  choose(null);
+  const cible=retourArbre?.isConnected&&retourArbre.getClientRects().length?retourArbre:cv;
+  retourArbre=null;cible.focus({preventScroll:true})
+}
 function choose(p,go,proche){
   survol=null;
   sel=p;hov=null;
   const c=$('card');c.classList.remove('ouvert');c.hidden=!p;$('app').classList.toggle('reading',!!p);
   if(p){
+    if(!tour&&!c.contains(document.activeElement)){
+      const a=document.activeElement;
+      retourArbre=$('hits').contains(a)||a===$('q')?$('q'):$('lines').contains(a)?$('tour'):a===document.body?cv:a
+    }
     c.style.setProperty('--branch',p.col);
-    c.innerHTML=portrait(p,proche);preparerPortrait();
+    c.innerHTML=portrait(p,proche);preparerPortrait(proche||p.d);
     noterVisite('Fiche',nomAffiche(proche||p.d));
     c.querySelector('.body').scrollTop=0;
     if(go){moved=true;grow=99;morph=1;cur.set(L[view]);wt=only(view);
       goTo(near(p),PERSON_MS)}
   }
-  rects()
+  rects();
+  if(p&&!tour){
+    const titre=$('person');titre.tabIndex=-1;titre.focus({preventScroll:true})
+  }
 }
 $('card').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
@@ -4600,7 +4719,7 @@ $('card').onclick=e=>{
     listeCarte=FILTRES.find(f=>f.id==='vies'&&f.liste.includes(t))?.id||FILTRES.find(f=>f.liste.includes(t)).id;
     lieuChoisi=trajetChoisi=null;rubriqueVers('lieux');choisirTrajet(t);return
   }
-  if(b.id=='x'){choose(null);cv.focus()}
+  if(b.id=='x'){fermerPortrait()}
   else choose(P[b.dataset.i],true,B.get(b.dataset.kin))
 };
 
@@ -4678,7 +4797,7 @@ function gesteArbre(){
   vel=[0,0];fly=null;hov=null;survol=null;moved=true
 }
 gestesZoom(cv,(f,x,y)=>{gesteArbre();zoomAt(f,x,y)},(dx,dy)=>{gesteArbre();pan(dx,dy)});
-cv.onkeydown=e=>{if(tour)return;const s=70/cam.k,m={ArrowLeft:[-s,0],ArrowRight:[s,0],ArrowUp:[0,-s],ArrowDown:[0,s]}[e.key];if(m){pan(-m[0]*cam.k,-m[1]*cam.k);moved=true;fly=null}else if(e.key=='+'||e.key=='=')zoomAt(1.4);else if(e.key=='-')zoomAt(1/1.4);else if(e.key=='0')goTo(fit(view));else if(e.key=='Escape')choose(null);else return;e.preventDefault()};
+cv.onkeydown=e=>{if(tour||ignorerRaccourci(e))return;const s=70/cam.k,m={ArrowLeft:[-s,0],ArrowRight:[s,0],ArrowUp:[0,-s],ArrowDown:[0,s]}[e.key];if(m){pan(-m[0]*cam.k,-m[1]*cam.k);moved=true;fly=null}else if(e.key=='+'||e.key=='=')zoomAt(1.4);else if(e.key=='-')zoomAt(1/1.4);else if(e.key=='0')goTo(fit(view));else if(e.key=='Escape')choose(null);else return;e.preventDefault()};
 mm.onclick=e=>{if(!mm.s)return;const r=mm.getBoundingClientRect(),[s,x,y]=mm.s;goTo({x:(e.clientX-r.left-x)/s,y:(e.clientY-r.top-y)/s,k:Math.max(cam.k,kfit*3)},900)};
 /* Les boutons de zoom ne mènent jamais dans le vide : sans personne près du centre, ils vont à la plus proche. */
 const step=f=>{let{x,y}=cam;const k=echelleArbre(f);
@@ -4703,6 +4822,7 @@ function stage(i,paused){
   if(paused){
     $('chapter').textContent='Génération '+tour.i+' sur '+last+(p.yr?'  ·  '+p.yr:'');
     $('caption').textContent=p.name;
+    annoncer($('chapter').textContent+' · '+p.name);
     choose(p,true)
   }else{
     fly=null;choose(null);
@@ -4750,7 +4870,7 @@ $('stop').onclick=()=>{
   endJourney();choose(null);moved=false;goTo(fit(view));$('tour').focus()
 };
 ecouter(document,'keydown',e=>{
-  if(!$('famille').hidden||dialoguePiste.open)return;
+  if(!$('famille').hidden||dialoguePiste.open||e.defaultPrevented)return;
   if(avantLieux){
     if(e.key==='Escape'){
       if(e.target.type==='search'&&e.target.value)return;
@@ -4764,7 +4884,7 @@ ecouter(document,'keydown',e=>{
   }
   if(e.key==='Escape'){
     if(tour)$('stop').click();
-    else if(sel){choose(null);cv.focus()}
+    else if(sel){fermerPortrait()}
   }
   if(!tour||e.altKey||e.ctrlKey||e.metaKey)return;
   if(e.key==='ArrowLeft')$('prev').click();
@@ -4897,7 +5017,7 @@ $('montrerPistes').onclick=()=>{
   if(!moved&&!sel&&(cachee||!pistesVisibles)){const cadre=fit(view);kfit=cadre.k;goTo(cadre,1800)}
   $('q').value='';$('hits').replaceChildren();rects()
 };
-const fillLines=()=>{
+const remplirLignees=()=>{
   const s=plain0($('lq').value).trim();
   if(liste==='ancetres'){
     const mots=s.split(/\s+/);
@@ -4925,6 +5045,12 @@ const fillLines=()=>{
   $('ll').innerHTML=(s?'':'<button data-l="-1">Choisir une lignée au hasard</button>')+
     (LINES.map((l,i)=>l.k.includes(s)?`<button data-l="${i}">${esc(l.nom)}<small>${esc(l.via+l.end.name)} · génération ${l.depth} · ${l.n} personne${l.n>1?'s':''} du nom</small></button>`:'').join('')||'<button disabled>Aucun nom</button>')
 };
+function fillLines(){
+  remplirLignees();
+  const zone=$('ll'),choix=[...zone.querySelectorAll('button:not(:disabled)')];
+  if($('lq').value)signalerResultats(zone,choix.length);
+  limiterListe(zone,choix,$('lq'))
+}
 const openLines=(o,mode=liste,conserver=false)=>{
   liste=mode;
   destination=null;
@@ -4945,15 +5071,17 @@ const openLines=(o,mode=liste,conserver=false)=>{
     $('lq').setAttribute('aria-label',personne?'Chercher parmi les ancêtres':mode==='pistes'?'Filtrer les pistes':mode==='fratries'?'Filtrer les fratries':'Filtrer les noms de famille');
     $('q').value='';$('hits').replaceChildren();choose(null);hov=null;if(!conserver)$('lq').value='';
     fillLines();$('ll').scrollTop=0;
-    if(matchMedia('(pointer:fine)').matches)$('lq').focus()
+    (matchMedia('(pointer:fine)').matches?$('lq'):$('lines-title')).focus({preventScroll:true})
   }
   rects()
 };
 $('parNom').onclick=()=>openLines(true,'lignees',true);
 $('parPersonne').onclick=()=>openLines(true,'ancetres',true);
 const fermerListe=()=>{openLines(false);$(liste==='pistes'?'listePistes':liste==='fratries'?'fratries':'tour').focus()};
+$('sautListe').onclick=fermerListe;
+$('ll').onkeydown=e=>{if(e.ctrlKey&&e.key==='Home'){e.preventDefault();$('lq').focus()}};
 $('tour').onclick=()=>openLines(true,'lignees');$('lx').onclick=fermerListe;$('lq').oninput=fillLines;
-$('lines').onkeydown=e=>{if(e.key==='Escape'){destination?retournerAuxAncetres():fermerListe()}else if(e.key==='Enter'&&e.target==$('lq')&&$('lq').value.trim()){e.preventDefault();$('ll').querySelector('button:not(:disabled)')?.click()}};
+$('lines').onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();destination?retournerAuxAncetres():fermerListe()}else if(e.key==='Enter'&&e.target==$('lq')&&$('lq').value.trim())validerRecherche(e,$('ll'))};
 $('ll').onclick=e=>{
   const b=e.target.closest('button');
   if(!b)return;
@@ -4997,17 +5125,24 @@ function taillePortrait(grand){
   }
   rects()
 }
-function preparerPortrait(){
+function preparerPortrait(personne){
   const card=$('card');
   card.classList.remove('ouvert');
   installerPrise(card,card.querySelector('header'),'Agrandir la fiche');
   card.querySelector('.prise').setAttribute('aria-expanded','false');
   const corps=card.querySelector('.body'),nav=document.createElement('div');
+  if(personne&&B.has(personne.id)){
+    const acces=document.createElement('button');
+    acces.textContent='Parcourir les proches';acces.setAttribute('aria-haspopup','dialog');
+    acces.onclick=e=>{e.stopPropagation();cheminProches.length=0;presenterProches(B.get(personne.id))};
+    const groupe=corps.querySelector('.famille-fiche');
+    if(groupe)groupe.after(acces);else corps.append(acces)
+  }
   nav.className='raccourcis';nav.setAttribute('role','group');nav.setAttribute('aria-label','Accès rapide à la fiche');
   for(const [nom,selecteur] of [['Proches','.famille-fiche'],['Dates','.dates-fiche'],['Actes','.actes-directs'],['Sources','.references']]){
     const cible=corps.querySelector(selecteur);
     if(!cible)continue;
-    if(nom==='Proches'&&!corps.querySelector('button[data-i],button[data-proche]:not(.f-lien button)')){
+    if(nom==='Proches'&&!corps.querySelector('button[aria-haspopup="dialog"],button[data-i],button[data-proche]:not(.f-lien button)')){
       cible.remove();continue
     }
     const b=document.createElement('button');b.textContent=nom;
@@ -5096,8 +5231,76 @@ for(const id of ['explorer','tour'])gestesVerticaux($(id),'#'+id,dy=>{if(dy<0)$(
 
 
 const formes=VIEWS.map((v,i)=>'<button data-v="'+i+'">'+v.t+'</button>');
-$('nav').innerHTML='<details><summary title="Autres vues"><svg aria-hidden="true" class="" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 10 5-10 5L2 8l10-5ZM2 12l10 5 10-5M2 16l10 5 10-5"/></svg><span>Arbre rond</span></summary><div>'+formes.join('')+'</div></details>';
+$('nav').innerHTML='<details><summary title="Autres vues"><svg aria-hidden="true" class="" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 10 5-10 5L2 8l10-5ZM2 12l10 5 10-5M2 16l10 5 10-5"/></svg><span>Arbre rond</span></summary><div>'+formes.join('')+'<button id="ouvrirProches" aria-haspopup="dialog">Parcourir les proches</button></div></details>';
 const variantes=$('nav').querySelector('details');
+// Mesurer le texte réellement rendu, même quand la taille de fenêtre ne change pas.
+const mesureTexte=document.createElement('span');
+mesureTexte.className='discret';mesureTexte.setAttribute('aria-hidden','true');
+mesureTexte.style.cssText='position:absolute;visibility:hidden;width:max-content!important;white-space:nowrap';
+mesureTexte.textContent='Histoires';$('e-histoires').append(mesureTexte);
+function adapterTexte(){
+  const grand=mesureTexte.offsetWidth>Math.max(57,(innerWidth-100)/4);
+  if(grand===$('app').classList.contains('grandsCaracteres'))return;
+  $('app').classList.toggle('grandsCaracteres',grand);rects()
+}
+observer(adapterTexte).observe(mesureTexte);ecouter(window,'resize',adapterTexte);
+adapterTexte();
+// Le parcours textuel réutilise les mêmes identifiants et relations que Famille.
+const dialogueProches=$('prochesTexte'),cheminProches=[];
+function presenterProches(d){
+  const zone=$('liensProches'),i=DATA.personnes.indexOf(d);
+  const {kids,mates,siblings}=parenteLecteur;
+  const titre=$('titreProches');
+  titre.textContent=nomAffiche(d);zone.replaceChildren();
+  function action(texte,fn){
+    const b=document.createElement('button');b.textContent=texte;b.onclick=fn;zone.append(b)
+  }
+  function visiter(o){cheminProches.push(d);presenterProches(o)}
+  function groupe(nom,liste){
+    if(!liste.length)return;
+    const h=document.createElement('h3');h.textContent=nom;zone.append(h);
+    for(const [libelle,o] of liste)action(libelle,()=>visiter(o))
+  }
+  if(cheminProches.length)action('← Retour à '+nomAffiche(cheminProches.at(-1)),()=>presenterProches(cheminProches.pop()));
+  action('Ouvrir la fiche',()=>{dialogueProches.close();voirMembre(d.id)});
+  function indication(o,enfant,parent){
+    const statut=enfant?.[enfant.pere===parent?.id?'statut_pere':'statut_mere'];
+    if(statut==='hypothese'||o.statut==='hypothese')return ' · Hypothèse';
+    if(o.rattachement_a_verifier||enfant?.rattachement_a_verifier)return ' · À vérifier';
+    if(statut==='a_confirmer')return enfant.confirme_famille?' · Selon la famille':' · À vérifier';
+    return ''
+  }
+  const parents=DATA.famille.parents[i].map(j=>DATA.personnes[j]);
+  groupe('Parents',parents.map(o=>[(o.id===d.pere?'Père · ':o.id===d.mere?'Mère · ':'')+nomAffiche(o)+indication(o,d,o),o]));
+  for(const [titre,indices] of [['Enfants',kids[i]],['Unions et parents des enfants',mates[i]],['Frères et sœurs',siblings[i]]]){
+    groupe(titre,[...new Set(indices)].map(j=>{
+      const o=DATA.personnes[j];return [nomAffiche(o)+indication(o,indices===kids[i]?o:null,d),o]
+    }))
+  }
+  if(d.id===ME.id){
+    groupe('Branches de l’arbre',branches.filter(Boolean).map(b=>{
+      const points=P.filter(p=>p.g>=2&&p.q===b.q);
+      return [REG[b.q].n+' · '+sousTitreBranche(b.q,points.length,Math.min(...points.map(p=>p.b||9000)))+indication(b.d,b.ch?.d,b.d),b.d]
+    }))
+  }else action('Revenir au centre · '+ME.name,()=>{cheminProches.length=0;presenterProches(ME.d)});
+  if(!dialogueProches.open)dialogueProches.showModal();
+  dialogueProches.scrollTop=0;titre.focus({preventScroll:true})
+}
+$('ouvrirProches').onclick=$('allerProches').onclick=()=>{
+  variantes.open=false;variantes.querySelector('summary').focus({preventScroll:true});
+  cheminProches.length=0;presenterProches(ME.d)
+};
+$('fermerProches').onclick=()=>dialogueProches.close();
+dialogueProches.onkeydown=e=>e.stopPropagation();
+$('allerContenu').onclick=()=>{
+  if(!$('famille').hidden)$('f-nom').focus();
+  else if(!$('recit').hidden)$('recit').focus();
+  else if(!$('commune').hidden)$('commune').focus();
+  else if(!$('explorer').hidden)$('explorer').click();
+  else if(!$('lines').hidden)$('lq').focus();
+  else if(!$('card').hidden)$('x').focus();
+  else $('q').focus()
+};
 const fermerVariantes=e=>{if(variantes.open&&!variantes.contains(e.target))variantes.open=false};
 ecouter(document,'pointerdown',fermerVariantes);
 ecouter(document,'focusin',fermerVariantes);
@@ -5114,7 +5317,7 @@ $('nav').onclick=e=>{
 $('q').oninput=()=>{
   const query=norm($('q').value).trim(),terms=query.split(/\s+/);
   const hits=$('hits');
-  if(query.length<2){hits.replaceChildren();return}
+  if(query.length<2){hits.replaceChildren();annoncer(query?'Saisissez au moins deux caractères.':'');return}
   const matches=o=>terms.every(t=>o.key.includes(t));
   const rank=o=>{
     const name=norm(o.name);
@@ -5130,19 +5333,17 @@ $('q').oninput=()=>{
     const name=noms.find(n=>norm(n)===query)||[g.titre,...noms].join(' ');
     return matches({key:norm(['branches candidates',name,g.titre,g.lieu,nomRepere(g),g.precision].join(' '))})?[{name,g}]:[]
   });
-  const list=direct.concat(KIN.filter(matches),dossiers).sort((a,b)=>rank(a)-rank(b)).slice(0,dossiers.length?7+dossiers.length:7);
+  const tous=direct.concat(KIN.filter(matches),dossiers);
+  const list=tous.sort((a,b)=>rank(a)-rank(b)).slice(0,dossiers.length?7+dossiers.length:7);
   hits.innerHTML=list.map(o=>o.g?boutonPiste(o.g):'<button data-i="'+o.i+'"'+(o.kin?' data-kin="'+esc(o.kin)+'"':'')+'>'+esc(o.name)+'<small>'+esc(o.sub)+'</small></button>').join('')||
     '<button disabled>Personne à ce nom</button>';
+  signalerResultats(hits,tous.length);
 };
-$('q').onkeydown=e=>{
-  if(e.key!=='Enter'||e.isComposing)return;
-  e.preventDefault();
-  $('hits').querySelector('[data-i],[data-piste]')?.click()
-};
+$('q').onkeydown=e=>validerRecherche(e,$('hits'));
 $('hits').onclick=e=>{
   const b=e.target.closest('button');if(!b||b.disabled)return;
   if(b.hasAttribute('data-piste'))return voirPiste(b);
-  openLines(false);$('hits').innerHTML='';$('q').value='';$('q').blur();choose(P[b.dataset.i],1,B.get(b.dataset.kin))
+  openLines(false);$('hits').innerHTML='';$('q').value='';annoncer('');$('q').focus({preventScroll:true});choose(P[b.dataset.i],1,B.get(b.dataset.kin))
 };
 
 const size=()=>{W=$('app').clientWidth;H=$('app').clientHeight;dpr=Math.min(2,devicePixelRatio||1);cv.width=W*dpr;cv.height=H*dpr;mm.width=150*dpr;mm.height=104*dpr;if(!W||!H)return;layouts();if(morph==1)cur.set(L[view]);const f=fit(view);kfit=f.k;if(sel){cam=near(sel);fly=null}else if(!moved){cam=f;fly=null}rects()};
@@ -5382,10 +5583,11 @@ function premiereVisite(revoir=false){
    $('numeroGuide').textContent='Visite guidée · '+(index+1)+' sur '+etapes.length;
    $('titreGuide').textContent=titre;$('texteGuide').textContent=texte;
    suite.textContent=action;carte.hidden=false;carte.scrollTop=0;
+   $('tools').inert=true;
    suite.focus({preventScroll:true})
  }
  function fermer(retour){
-   cible?.classList.remove('cibleGuide');carte.hidden=true;visite.abort();
+   cible?.classList.remove('cibleGuide');carte.hidden=true;$('tools').inert=false;visite.abort();
    if(arret.signal.aborted)return;
    if(view!==initiale)show(initiale,false);
    if(retour){
@@ -5398,7 +5600,9 @@ function premiereVisite(revoir=false){
  const sortir=e=>{if(!carte.contains(e.target))fermer(false)};
  document.addEventListener('pointerdown',sortir,{...options,capture:true});
  document.addEventListener('keydown',e=>{
-   if(e.key==='Escape'){e.preventDefault();e.stopPropagation();fermer(true)}
+   if(e.key==='Tab'&&carte.contains(e.target)){
+     e.preventDefault();(e.target===suite?$('passerGuide'):suite).focus()
+   }else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();fermer(true)}
    else if(!carte.contains(e.target))fermer(false);
    else e.stopPropagation()
  },{...options,capture:true});
